@@ -44,9 +44,17 @@ interface BracketMatchCardProps {
   match: ResolvedKnockoutMatch;
   teamsById: ReadonlyMap<string, TeamRow>;
   highlight?: boolean;
+  hoveredTeamId?: string | null;
+  onHoverTeam?: (teamId: string | null) => void;
 }
 
-export function BracketMatchCard({ match, teamsById, highlight = false }: BracketMatchCardProps) {
+export function BracketMatchCard({
+  match,
+  teamsById,
+  highlight = false,
+  hoveredTeamId = null,
+  onHoverTeam,
+}: BracketMatchCardProps) {
   const teamA = resolveMatchTeamDisplay(
     match.teamAId,
     match.teamAPlaceholder,
@@ -68,12 +76,19 @@ export function BracketMatchCard({ match, teamsById, highlight = false }: Bracke
   const bIsWinner = match.winnerTeamId !== null && match.winnerTeamId === match.teamBId;
   const hasWinner = aIsWinner || bIsWinner;
 
+  const hasPathMatch =
+    hoveredTeamId !== null && (match.teamAId === hoveredTeamId || match.teamBId === hoveredTeamId);
+
   const renderTeamRow = (
+    teamId: string | null,
     display: ReturnType<typeof resolveMatchTeamDisplay>,
     score: number | null,
     isWinner: boolean,
     isLoser: boolean,
   ) => {
+    const canTraceTeam = !display.isPlaceholder && teamId !== null;
+    const isTeamPathHighlighted = canTraceTeam && hoveredTeamId === teamId;
+
     const scoreDisplay =
       score !== null
         ? String(score)
@@ -85,20 +100,28 @@ export function BracketMatchCard({ match, teamsById, highlight = false }: Bracke
 
     return (
       <div
+        onMouseEnter={canTraceTeam ? () => onHoverTeam?.(teamId) : undefined}
+        onMouseLeave={canTraceTeam ? () => onHoverTeam?.(null) : undefined}
         className={`flex items-center justify-between gap-2 px-3 py-2 transition-colors duration-150 ease-out ${
-          isWinner ? 'bg-surface-subtle' : 'bg-surface-elevated'
-        }`}
+          isTeamPathHighlighted
+            ? 'bg-blue-50/90 ring-2 ring-inset ring-court-blue'
+            : isWinner
+              ? 'bg-surface-subtle'
+              : 'bg-surface-elevated'
+        } ${canTraceTeam ? 'cursor-pointer' : ''}`}
       >
         <div className="min-w-0 flex-1">
           <div
             className={`truncate font-heading text-xs leading-snug ${
               display.isPlaceholder
                 ? 'font-normal text-ink-muted'
-                : isWinner
-                  ? 'font-bold text-ink'
-                  : isLoser
-                    ? 'font-medium text-ink-muted'
-                    : 'font-semibold text-ink'
+                : isTeamPathHighlighted
+                  ? 'font-bold text-court-blue'
+                  : isWinner
+                    ? 'font-bold text-ink'
+                    : isLoser
+                      ? 'font-medium text-ink-muted'
+                      : 'font-semibold text-ink'
             }`}
           >
             {display.name}
@@ -112,7 +135,9 @@ export function BracketMatchCard({ match, teamsById, highlight = false }: Bracke
           className={`font-scoreboard flex min-w-[2.25rem] items-center justify-center rounded px-2 py-1 text-xs font-bold ${
             isWinner
               ? 'bg-court-navy text-optic-lime'
-              : 'border border-border-subtle bg-surface text-ink'
+              : isTeamPathHighlighted
+                ? 'border border-court-blue/35 bg-white text-court-navy'
+                : 'border border-border-subtle bg-surface text-ink'
           }`}
         >
           {scoreDisplay}
@@ -123,8 +148,12 @@ export function BracketMatchCard({ match, teamsById, highlight = false }: Bracke
 
   return (
     <article
-      className={`overflow-hidden rounded-md border bg-surface-elevated ${
-        isDarkHeader ? 'border-court-navy' : 'border-border'
+      className={`overflow-hidden rounded-md border bg-surface-elevated transition-colors duration-150 ease-out ${
+        hasPathMatch
+          ? 'border-court-blue'
+          : isDarkHeader
+            ? 'border-court-navy'
+            : 'border-border hover:border-court-navy/45'
       }`}
     >
       <header
@@ -143,11 +172,10 @@ export function BracketMatchCard({ match, teamsById, highlight = false }: Bracke
             {match.label}
           </div>
           <div
-            className={`font-scoreboard truncate text-[10px] ${
-              isDarkHeader ? 'text-slate-300' : 'text-ink-muted'
-            }`}
+            className={`truncate text-[11px] ${isDarkHeader ? 'text-slate-300' : 'text-ink-muted'}`}
           >
-            {copy.knockout.raceToPrefix} {match.raceTo}
+            {copy.knockout.raceToPrefix}{' '}
+            <span className="font-scoreboard-inline font-semibold">{match.raceTo}</span>
             {match.courtName ? ` · ${match.courtName}` : ''}
           </div>
         </div>
@@ -159,8 +187,8 @@ export function BracketMatchCard({ match, teamsById, highlight = false }: Bracke
       </header>
 
       <div className="divide-y divide-border-subtle">
-        {renderTeamRow(teamA, match.scoreA, aIsWinner, hasWinner && !aIsWinner)}
-        {renderTeamRow(teamB, match.scoreB, bIsWinner, hasWinner && !bIsWinner)}
+        {renderTeamRow(match.teamAId, teamA, match.scoreA, aIsWinner, hasWinner && !aIsWinner)}
+        {renderTeamRow(match.teamBId, teamB, match.scoreB, bIsWinner, hasWinner && !bIsWinner)}
       </div>
 
       {match.isManualOverride ? (

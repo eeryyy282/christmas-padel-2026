@@ -1,10 +1,22 @@
 import type { Json, MatchRow, RulesConfig, RundownItemRow, TeamRow } from '@/lib/supabase/types';
-import type { BracketState, ResolvedKnockoutMatch } from '@/lib/tournament-engine';
+import type {
+  BracketState,
+  PoolWithStandings,
+  ResolvedKnockoutMatch,
+} from '@/lib/tournament-engine';
 
 export type PublicTabKey = 'rundown' | 'pools' | 'bracket';
 export type AdminTabKey = 'rundown' | 'pools' | 'knockout' | 'settings';
 export type RundownFilterKey = 'all' | 'ongoing' | 'pending' | 'completed';
 export type BracketMobileStageKey = 'playoff' | 'qf' | 'sf' | 'final';
+export type RundownPhaseCategory = 'checkin' | 'group' | 'knockout' | 'championship';
+
+export interface PoolSearchFilterResult {
+  filteredPools: PoolWithStandings[];
+  matchedTeamIds: ReadonlySet<string>;
+  totalMatchedTeams: number;
+  isFiltering: boolean;
+}
 
 export interface ActiveRundownSelection {
   item: RundownItemRow;
@@ -167,6 +179,60 @@ export function parseRulesConfig(raw: Json | null | undefined): RulesConfig {
   };
 }
 
+export function compareRundownItemsChronologically(
+  a: Pick<RundownItemRow, 'id' | 'sort_order' | 'start_time' | 'end_time'>,
+  b: Pick<RundownItemRow, 'id' | 'sort_order' | 'start_time' | 'end_time'>,
+): number {
+  const startCmp = formatTimeWib(a.start_time).localeCompare(formatTimeWib(b.start_time));
+  if (startCmp !== 0) {
+    return startCmp;
+  }
+
+  const endCmp = formatTimeWib(a.end_time).localeCompare(formatTimeWib(b.end_time));
+  if (endCmp !== 0) {
+    return endCmp;
+  }
+
+  if (a.sort_order !== b.sort_order) {
+    return a.sort_order - b.sort_order;
+  }
+
+  return a.id.localeCompare(b.id);
+}
+
+export function classifyRundownPhase(
+  item: Pick<RundownItemRow, 'title' | 'details'>,
+): RundownPhaseCategory {
+  const titleText = item.title.toLowerCase();
+  const combined = `${titleText} ${item.details.toLowerCase()}`;
+
+  if (
+    /\b(registrasi|check-?in|opening|briefing|warm-?up|persiapan|door\s*prize|istirahat|refreshment)\b/i.test(
+      titleText,
+    )
+  ) {
+    return 'checkin';
+  }
+
+  if (
+    /\b(quarter\s*final|semi\s*final|8\s*besar|4\s*besar|play-?off|runner[\s-]*up)\b/i.test(
+      titleText,
+    )
+  ) {
+    return 'knockout';
+  }
+
+  if (/\b(final|juara\s*3|awarding|closing|podium)\b/i.test(titleText)) {
+    return 'championship';
+  }
+
+  if (/\b(penyisihan|grup|pool|round[\s-]*robin)\b/i.test(combined)) {
+    return 'group';
+  }
+
+  return 'checkin';
+}
+
 export function selectActiveRundownItem(
   items: readonly RundownItemRow[],
 ): ActiveRundownSelection | null {
@@ -174,7 +240,7 @@ export function selectActiveRundownItem(
     return null;
   }
 
-  const ordered = [...items].sort((a, b) => a.sort_order - b.sort_order);
+  const ordered = [...items].sort(compareRundownItemsChronologically);
 
   const ongoing = ordered.find((item) => item.status === 'ongoing');
   if (ongoing) {
@@ -198,7 +264,7 @@ export function filterRundownItems(
   items: readonly RundownItemRow[],
   filter: RundownFilterKey,
 ): RundownItemRow[] {
-  const ordered = [...items].sort((a, b) => a.sort_order - b.sort_order);
+  const ordered = [...items].sort(compareRundownItemsChronologically);
   if (filter === 'all') {
     return ordered;
   }
@@ -276,6 +342,77 @@ export function getPoolMatchesSummary(
     matches: poolMatches,
     completedCount,
     totalCount: poolMatches.length,
+  };
+}
+
+export function buildTeamSlotBadge(
+  poolCode: string,
+  slotNumber: number | null | undefined,
+  fallbackRank: number,
+): string {
+  const cleanCode = poolCode.trim().toUpperCase();
+  const slot =
+    typeof slotNumber === 'number' && Number.isInteger(slotNumber) && slotNumber > 0
+      ? slotNumber
+      : fallbackRank;
+  return `${cleanCode}${slot}`;
+}
+
+export function filterPoolsByTeamSearch(
+  poolStandings: readonly PoolWithStandings[],
+  teamsById: ReadonlyMap<string, TeamRow>,
+  rawQuery: string,
+): PoolSearchFilterResult {
+  const query = rawQuery.trim().toLowerCase();
+  if (!query) {
+    return {
+      filteredPools: [...poolStandings],
+      matchedTeamIds: new Set<string>(),
+      totalMatchedTeams: 0,
+      isFiltering: false,
+    };
+  }
+
+  const matchedTeamIds = new Set<string>();
+  const filteredPools: PoolWithStandings[] = [];
+
+  for (const poolItem of poolStandings) {
+    const poolNameMatch =
+      poolItem.pool.name.toLowerCase().includes(query) ||
+      poolItem.pool.code.toLowerCase() === query;
+
+    let poolHasTeamMatch = false;
+
+    for (const entry of poolItem.standings) {
+      const teamRow = teamsById.get(entry.teamId);
+      const slotBadge = buildTeamSlotBadge(
+        poolItem.pool.code,
+        teamRow?.slot_number,
+        entry.rank,
+      ).toLowerCase();
+
+      const isMatch =
+        entry.displayName.toLowerCase().includes(query) ||
+        entry.player1Name.toLowerCase().includes(query) ||
+        entry.player2Name.toLowerCase().includes(query) ||
+        slotBadge.includes(query);
+
+      if (isMatch) {
+        matchedTeamIds.add(entry.teamId);
+        poolHasTeamMatch = true;
+      }
+    }
+
+    if (poolHasTeamMatch || poolNameMatch) {
+      filteredPools.push(poolItem);
+    }
+  }
+
+  return {
+    filteredPools,
+    matchedTeamIds,
+    totalMatchedTeams: matchedTeamIds.size,
+    isFiltering: true,
   };
 }
 

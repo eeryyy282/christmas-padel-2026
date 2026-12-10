@@ -1,5 +1,10 @@
 'use client';
 
+import {
+  BronzeMedalArt,
+  ChampionTrophyArt,
+  SilverMedalArt,
+} from '@/components/ui/padel-illustrations';
 import { id as copy } from '@/i18n/id';
 import { resolveMatchTeamDisplay } from '@/lib/public-helpers';
 import type { TeamRow } from '@/lib/supabase/types';
@@ -9,26 +14,6 @@ interface PodiumSectionProps {
   podium: PodiumState;
   teamsById: ReadonlyMap<string, TeamRow>;
   layout?: 'grid' | 'stack';
-}
-
-function TrophyIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="h-4 w-4 text-optic-lime">
-      <path
-        d="M6 3h8v4a4 4 0 0 1-8 0V3Z"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M6 5H4a1.5 1.5 0 0 0 0 3h2m8-3h2a1.5 1.5 0 0 1 0 3h-2M10 11v4m-3 2h6"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
 }
 
 export function PodiumSection({ podium, teamsById, layout = 'grid' }: PodiumSectionProps) {
@@ -51,68 +36,143 @@ export function PodiumSection({ podium, teamsById, layout = 'grid' }: PodiumSect
     copy.knockout.podium.pendingThird,
   );
 
+  const isSteppedGrid = layout === 'grid';
+
   return (
-    <section aria-label={copy.knockout.stageTitles.podium} className="space-y-3">
+    <section aria-label={copy.knockout.stageTitles.podium}>
       <div
         className={
-          layout === 'grid' ? 'grid grid-cols-1 gap-3 sm:grid-cols-3' : 'flex flex-col gap-3'
+          isSteppedGrid
+            ? 'flex flex-col gap-3.5 sm:grid sm:grid-cols-3 sm:items-end sm:gap-4'
+            : 'flex flex-col gap-3'
         }
       >
-        {/* Juara 1 (Champion): Deep Court Navy + Optic Padel Lime top bar & trophy accent */}
-        <article className="rounded-md border border-court-navy border-t-4 border-t-optic-lime bg-court-navy p-4 text-center text-white">
-          <div className="inline-flex items-center justify-center gap-1.5">
-            <TrophyIcon />
-            <span className="font-scoreboard text-xs font-bold text-optic-lime">#01</span>
-          </div>
-          <div className="mt-1 text-xs font-semibold text-slate-300">
-            {copy.knockout.podium.first}
-          </div>
+        {/* #01 Champion Centerpiece (DOM first for accessibility; centered & tallest on sm+ grid) */}
+        <article
+          className={`relative flex flex-col items-center justify-between overflow-hidden rounded-md border border-court-navy bg-court-navy text-center text-white shadow-sm ${
+            isSteppedGrid ? 'p-5 sm:order-2 sm:min-h-[252px]' : 'p-4'
+          }`}
+        >
+          {/* Metallic Gold-to-Lime Championship Top Accent Bar */}
           <div
-            className={`mt-2 font-heading text-sm ${
-              champion.isPlaceholder ? 'font-normal text-slate-300' : 'font-bold text-white'
-            }`}
+            aria-hidden="true"
+            className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-amber-500 via-amber-300 to-optic-lime"
+          />
+
+          {/* Architectural Court Corner Hairlines */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 240 120"
+            fill="none"
+            className="pointer-events-none absolute inset-x-0 top-0 h-24 w-full opacity-15"
           >
-            {champion.name}
+            <path d="M12 36 V14 H44" stroke="#FDE68A" strokeWidth="1.25" />
+            <path d="M228 36 V14 H196" stroke="#C8F526" strokeWidth="1.25" />
+          </svg>
+
+          {/* Subtle Periodic Diagonal Metallic Light-Sheen Sweep (disabled under reduced motion) */}
+          <div
+            aria-hidden="true"
+            className="animate-podium-sheen pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/10 to-transparent"
+          />
+
+          <div className="relative z-10 flex flex-col items-center">
+            <ChampionTrophyArt className={isSteppedGrid ? 'h-13 w-13' : 'h-11 w-11'} />
+
+            <span className="font-scoreboard mt-2 inline-flex items-center rounded border border-amber-300/40 bg-court-navy-elevated px-2.5 py-0.5 text-[11px] font-bold text-amber-300">
+              #01
+            </span>
+
+            <div className="mt-1.5 text-[11px] font-semibold tracking-wide text-amber-200/90">
+              {copy.knockout.podium.championEyebrow}
+            </div>
+            <div className="text-xs font-bold text-white">{copy.knockout.podium.first}</div>
           </div>
-          {champion.subtitle ? (
-            <div className="mt-0.5 text-xs text-slate-300">{champion.subtitle}</div>
-          ) : null}
+
+          <div className="relative z-10 mt-3 w-full border-t border-white/10 pt-2.5">
+            <div
+              className={`font-heading leading-snug ${
+                isSteppedGrid ? 'text-base' : 'text-sm'
+              } ${champion.isPlaceholder ? 'font-normal text-slate-300' : 'font-bold text-white'}`}
+            >
+              {champion.name}
+            </div>
+            {champion.subtitle ? (
+              <div className="mt-0.5 truncate text-xs text-optic-lime">{champion.subtitle}</div>
+            ) : null}
+          </div>
         </article>
 
-        {/* Juara 2 (Runner-Up): Clean white + dark Court Slate border */}
-        <article className="rounded-md border border-border border-t-4 border-t-court-navy bg-surface-elevated p-4 text-center">
-          <div className="font-scoreboard text-xs font-bold text-court-navy">#02</div>
-          <div className="mt-1 text-xs font-semibold text-ink-muted">
-            {copy.knockout.podium.second}
-          </div>
+        {/* #02 Runner-Up (Left medium pedestal on sm+ stepped grid) */}
+        <article
+          className={`relative flex flex-col items-center justify-between overflow-hidden rounded-md border border-slate-300 bg-surface-elevated text-center ${
+            isSteppedGrid ? 'p-4 sm:order-1 sm:min-h-[214px]' : 'p-3.5'
+          }`}
+        >
           <div
-            className={`mt-2 font-heading text-sm ${
-              runnerUp.isPlaceholder ? 'font-normal text-ink-muted' : 'font-bold text-ink'
-            }`}
-          >
-            {runnerUp.name}
+            aria-hidden="true"
+            className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-slate-400 via-slate-300 to-slate-500"
+          />
+
+          <div className="flex flex-col items-center">
+            <SilverMedalArt className={isSteppedGrid ? 'h-10 w-10' : 'h-9 w-9'} />
+            <span className="font-scoreboard mt-1.5 inline-flex items-center rounded border border-slate-300 bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700">
+              #02
+            </span>
+            <div className="mt-1 text-[11px] font-medium text-ink-muted">
+              {copy.knockout.podium.runnerUpEyebrow}
+            </div>
+            <div className="text-xs font-bold text-ink">{copy.knockout.podium.second}</div>
           </div>
-          {runnerUp.subtitle ? (
-            <div className="mt-0.5 text-xs text-ink-muted">{runnerUp.subtitle}</div>
-          ) : null}
+
+          <div className="mt-2.5 w-full border-t border-border-subtle pt-2">
+            <div
+              className={`font-heading text-sm leading-snug ${
+                runnerUp.isPlaceholder ? 'font-normal text-ink-muted' : 'font-bold text-ink'
+              }`}
+            >
+              {runnerUp.name}
+            </div>
+            {runnerUp.subtitle ? (
+              <div className="mt-0.5 truncate text-xs text-ink-muted">{runnerUp.subtitle}</div>
+            ) : null}
+          </div>
         </article>
 
-        {/* Juara 3: Clean white + crisp bronze border */}
-        <article className="rounded-md border border-border border-t-4 border-t-bronze bg-surface-elevated p-4 text-center">
-          <div className="font-scoreboard text-xs font-bold text-bronze">#03</div>
-          <div className="mt-1 text-xs font-semibold text-ink-muted">
-            {copy.knockout.podium.third}
-          </div>
+        {/* #03 Third Place (Right lower pedestal on sm+ stepped grid) */}
+        <article
+          className={`relative flex flex-col items-center justify-between overflow-hidden rounded-md border border-amber-300/90 bg-surface-elevated text-center ${
+            isSteppedGrid ? 'p-4 sm:order-3 sm:min-h-[198px]' : 'p-3.5'
+          }`}
+        >
           <div
-            className={`mt-2 font-heading text-sm ${
-              thirdPlace.isPlaceholder ? 'font-normal text-ink-muted' : 'font-bold text-ink'
-            }`}
-          >
-            {thirdPlace.name}
+            aria-hidden="true"
+            className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-700 via-amber-500 to-amber-700"
+          />
+
+          <div className="flex flex-col items-center">
+            <BronzeMedalArt className={isSteppedGrid ? 'h-10 w-10' : 'h-9 w-9'} />
+            <span className="font-scoreboard mt-1.5 inline-flex items-center rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+              #03
+            </span>
+            <div className="mt-1 text-[11px] font-medium text-ink-muted">
+              {copy.knockout.podium.thirdPlaceEyebrow}
+            </div>
+            <div className="text-xs font-bold text-ink">{copy.knockout.podium.third}</div>
           </div>
-          {thirdPlace.subtitle ? (
-            <div className="mt-0.5 text-xs text-ink-muted">{thirdPlace.subtitle}</div>
-          ) : null}
+
+          <div className="mt-2.5 w-full border-t border-border-subtle pt-2">
+            <div
+              className={`font-heading text-sm leading-snug ${
+                thirdPlace.isPlaceholder ? 'font-normal text-ink-muted' : 'font-bold text-ink'
+              }`}
+            >
+              {thirdPlace.name}
+            </div>
+            {thirdPlace.subtitle ? (
+              <div className="mt-0.5 truncate text-xs text-ink-muted">{thirdPlace.subtitle}</div>
+            ) : null}
+          </div>
         </article>
       </div>
     </section>

@@ -8,7 +8,7 @@
   - **Optic Padel Lime (One Bright Accent Moment):** `#C8F526` (`--color-optic-lime`, hover/border `#B4E01E`) reserved strictly for live status dots, active session accents on dark navy, `Berlangsung` badges, winning scoreboard digits, and the Champion podium top bar.
   - **Crisp Light Canvas:** `#F1F5F9` (`--color-surface`) page background, `#FFFFFF` (`--color-surface-elevated`) cards, `#F8FAFC` (`--color-surface-subtle`) secondary card headers, and `#CBD5E1` / `#E2E8F0` sharp borders.
   - **Court Slate Ink:** `#0F172A` (`--color-ink`) primary text and `#475569` (`--color-ink-muted`) secondary text.
-  - **Court Blue & Bronze:** `#1D4ED8` (`--color-court-blue`) for interactive links/focus rings on light surfaces; `#B45309` (`--color-bronze`) for Pool Runner-Up markers and 3rd Place podium borders.
+  - **Court Blue, Champagne Gold & Bronze:** `#1D4ED8` (`--color-court-blue`) for interactive links/focus rings on light surfaces; `#F59E0B` / `#D97706` (`--color-champagne-gold`) for the Champion `#01` podium crest; `#B45309` (`--color-bronze`) for Pool Runner-Up markers and 3rd Place podium borders.
 - **Strict WCAG Contrast Guardrail:**
   - **NEVER** render `#C8F526` (Optic Padel Lime) as text or icons directly on white or light backgrounds.
   - Pair `#C8F526` **exclusively** with `#0B1F3A` (either `#C8F526` text/dot/border on `#0B1F3A` / `#132B4C` dark surfaces, OR a solid `#C8F526` badge background with bold `#0B1F3A` dark ink text).
@@ -17,9 +17,9 @@
 - **Typography:** Self-hosted via `next/font/google`:
   - Headings & Team Names: `Plus Jakarta Sans` (weights 600, 700)
   - Body & UI Controls: `DM Sans` (weights 400, 500, 600)
-  - Scores, Timestamps & Standings Numbers: `JetBrains Mono` with `tabular-nums` so numbers align cleanly vertically.
-- **Grid & Spacing:** Strict 4-point grid system (`4px, 8px, 12px, 16px, 24px, 32px`). Left-aligned layouts for tables, schedules, and forms; center alignment only where proportionally fitting (e.g., Podium cards).
-- **Motion:** Subtle state transitions (`150ms ease-out`) for score highlight flashes, disclosures, and tab switches; honor `prefers-reduced-motion`.
+  - Scores, Timestamps & Standings Numbers: `JetBrains Mono` with `tabular-nums` (`.font-scoreboard`) so numbers align cleanly vertically; use `.font-scoreboard-inline` (`0.92em`) when embedding numerals inside prose/metadata lines so monospace glyphs optically match `DM Sans`.
+- **Grid & Spacing:** Strict 4-point grid system (`4px, 8px, 12px, 16px, 24px, 32px`). Left-aligned layouts for tables, schedules, and forms; center alignment only where proportionally fitting (e.g., Podium cards). Every form input/trigger shares identical `h-11` (`44px`) height and `text-sm` sizing.
+- **Motion & Vector Craft:** Purposeful athletic transitions (`150ms–220ms` cubic-bezier/spring) and calm GPU-composited ambient motion (looping hero rally ball, live beacon radar ring, Champion podium metallic sheen, countdown digit ticks) wrapped globally in `<MotionConfig reducedMotion="user">` and `@media (prefers-reduced-motion: reduce)`, bespoke geometric padel court/racket/trophy SVG art, and custom accessible `DatePicker`, `TimePicker`, and `CustomSelect` controls (zero raw native `<select>`, `<input type="date">`, or `<input type="time">`).
 
 ## 2. Layout & Responsive Behavior
 

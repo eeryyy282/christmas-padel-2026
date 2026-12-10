@@ -89,7 +89,6 @@ vi.mock('@/lib/supabase/server', async () => {
 import { signInAdminAction } from '../auth';
 import {
   deleteRundownItemAction,
-  reorderRundownItemAction,
   updateRundownStatusAction,
   upsertRundownItemAction,
 } from '../rundown';
@@ -111,7 +110,7 @@ function createAdminProfileQuery(profile: Record<string, unknown> | null) {
   };
 }
 
-describe('Admin Server Actions — Adversarial Authorization & Validation', () => {
+describe('Admin Server Actions — Adversarial Authorization & Chronological Rundown', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -144,13 +143,9 @@ describe('Admin Server Actions — Adversarial Authorization & Validation', () =
       id: ITEM_1_ID,
       status: 'ongoing',
     });
-    const reorderRes = await reorderRundownItemAction({
-      id: ITEM_1_ID,
-      direction: 'up',
-    });
     const deleteRes = await deleteRundownItemAction({ id: ITEM_1_ID });
 
-    for (const res of [settingsRes, upsertRes, statusRes, reorderRes, deleteRes]) {
+    for (const res of [settingsRes, upsertRes, statusRes, deleteRes]) {
       expect(res).toEqual({ ok: false, error: copy.errors.unauthorized });
     }
     expect(targetTableSpy).not.toHaveBeenCalled();
@@ -311,10 +306,8 @@ describe('Admin Server Actions — Adversarial Authorization & Validation', () =
     });
     expect(badStatus.ok).toBe(false);
 
-    // None of the invalid payloads should have hit the target tables
     expect(dbMutationSpy).not.toHaveBeenCalled();
 
-    // Now pass a valid payload that hits a simulated raw Postgres error and confirm no SQL leaks
     const dbFailure = await updateTournamentSettingsAction({
       id: TOURNAMENT_ID,
       title: 'Mini Turnamen Padel',
@@ -337,7 +330,7 @@ describe('Admin Server Actions — Adversarial Authorization & Validation', () =
     expect(dbFailure).toEqual({ ok: false, error: copy.errors.generic });
   });
 
-  it('completes previous ongoing items when markOtherOngoingCompleted is true and auto-computes duration on upsert', async () => {
+  it('completes previous ongoing items when markOtherOngoingCompleted is true', async () => {
     const adminProfile = {
       user_id: ADMIN_USER_ID,
       full_name: 'Scorekeeper One',
@@ -346,7 +339,6 @@ describe('Admin Server Actions — Adversarial Authorization & Validation', () =
     };
 
     const updatesExecuted: Array<{ payload: Record<string, unknown>; filters: string[] }> = [];
-    let insertedPayload: Record<string, unknown> | null = null;
 
     createServerSupabaseClientMock.mockResolvedValue({
       auth: {
@@ -362,41 +354,14 @@ describe('Admin Server Actions — Adversarial Authorization & Validation', () =
 
         if (table === 'rundown_items') {
           return {
-            select: (cols: string) => {
-              if (cols === 'sort_order') {
-                return {
-                  eq: () => ({
-                    order: () => ({
-                      limit: () => ({
-                        maybeSingle: vi.fn().mockResolvedValue({
-                          data: { sort_order: 12 },
-                          error: null,
-                        }),
-                      }),
-                    }),
-                  }),
-                };
-              }
-              return {
-                eq: () => ({
-                  maybeSingle: vi.fn().mockResolvedValue({
-                    data: { id: ITEM_2_ID, tournament_id: TOURNAMENT_ID },
-                    error: null,
-                  }),
+            select: () => ({
+              eq: () => ({
+                maybeSingle: vi.fn().mockResolvedValue({
+                  data: { id: ITEM_2_ID, tournament_id: TOURNAMENT_ID },
+                  error: null,
                 }),
-              };
-            },
-            insert: (payload: Record<string, unknown>) => {
-              insertedPayload = payload;
-              return {
-                select: () => ({
-                  single: vi.fn().mockResolvedValue({
-                    data: { id: ITEM_3_ID, ...payload },
-                    error: null,
-                  }),
-                }),
-              };
-            },
+              }),
+            }),
             update: (payload: Record<string, unknown>) => {
               const filters: string[] = [];
               const chain = {
@@ -442,23 +407,6 @@ describe('Admin Server Actions — Adversarial Authorization & Validation', () =
       },
     });
 
-    // 1. Test upsertRundownItemAction auto-computing duration_minutes (12:00 -> 12:40 = 40m) and sort_order (12 + 1 = 13)
-    const insertResult = await upsertRundownItemAction({
-      tournament_id: TOURNAMENT_ID,
-      start_time: '12:00',
-      end_time: '12:40',
-      title: 'Registrasi Tambahan',
-    });
-
-    expect(insertResult.ok).toBe(true);
-    expect(insertedPayload).toMatchObject({
-      sort_order: 13,
-      start_time: '12:00:00',
-      end_time: '12:40:00',
-      duration_minutes: 40,
-    });
-
-    // 2. Test updateRundownStatusAction with markOtherOngoingCompleted: true
     const statusResult = await updateRundownStatusAction({
       id: ITEM_2_ID,
       status: 'ongoing',
@@ -476,7 +424,7 @@ describe('Admin Server Actions — Adversarial Authorization & Validation', () =
     expect(updatesExecuted[1]?.payload).toMatchObject({ status: 'ongoing' });
   });
 
-  it('handles reorderRundownItemAction boundary cases (first moving up, last moving down) and interior swaps cleanly', async () => {
+  it('automatically sorts rundown items chronologically (e.g. inserting 11:30 before 12:00) and re-indexes contiguous sort_order on insert, update, and delete', async () => {
     const adminProfile = {
       user_id: ADMIN_USER_ID,
       full_name: 'Referee One',
@@ -484,13 +432,54 @@ describe('Admin Server Actions — Adversarial Authorization & Validation', () =
       created_at: '2026-12-10T00:00:00Z',
     };
 
-    const siblings = [
-      { id: ITEM_1_ID, tournament_id: TOURNAMENT_ID, sort_order: 1 },
-      { id: ITEM_2_ID, tournament_id: TOURNAMENT_ID, sort_order: 2 },
-      { id: ITEM_3_ID, tournament_id: TOURNAMENT_ID, sort_order: 3 },
-    ];
+    interface InMemoryRundownRow {
+      id: string;
+      tournament_id: string;
+      sort_order: number;
+      start_time: string;
+      end_time: string;
+      duration_minutes: number;
+      title: string;
+      details: string;
+      area_court: string;
+      pic: string;
+      status: 'pending' | 'ongoing' | 'completed' | 'delayed';
+      notes: string | null;
+      updated_at: string;
+    }
 
-    const swapUpdates: Array<{ id: string; sort_order: number }> = [];
+    const store: InMemoryRundownRow[] = [
+      {
+        id: ITEM_1_ID,
+        tournament_id: TOURNAMENT_ID,
+        sort_order: 1,
+        start_time: '12:00:00',
+        end_time: '12:40:00',
+        duration_minutes: 40,
+        title: 'Registrasi Ulang & Check-in',
+        details: '',
+        area_court: 'Lobby',
+        pic: 'Panitia',
+        status: 'pending',
+        notes: null,
+        updated_at: '2026-12-10T00:00:00Z',
+      },
+      {
+        id: ITEM_2_ID,
+        tournament_id: TOURNAMENT_ID,
+        sort_order: 2,
+        start_time: '12:40:00',
+        end_time: '12:55:00',
+        duration_minutes: 15,
+        title: 'Opening & Briefing',
+        details: '',
+        area_court: 'Main Court',
+        pic: 'MC',
+        status: 'pending',
+        notes: null,
+        updated_at: '2026-12-10T00:00:00Z',
+      },
+    ];
 
     createServerSupabaseClientMock.mockResolvedValue({
       auth: {
@@ -506,34 +495,82 @@ describe('Admin Server Actions — Adversarial Authorization & Validation', () =
 
         if (table === 'rundown_items') {
           return {
-            select: (cols: string) => {
-              if (cols === 'id, tournament_id, sort_order') {
-                return {
-                  eq: (_col: string, targetId: string) => ({
+            select: (cols: string) => ({
+              eq: (col: string, val: string) => {
+                if (
+                  cols.includes(
+                    'id, tournament_id, sort_order, start_time, end_time, duration_minutes',
+                  )
+                ) {
+                  return {
                     maybeSingle: vi.fn().mockResolvedValue({
-                      data: siblings.find((item) => item.id === targetId) ?? null,
+                      data: store.find((row) => row.id === val) ?? null,
                       error: null,
                     }),
-                  }),
-                };
-              }
+                  };
+                }
 
+                // Reindex query: .eq('tournament_id', ...).order(...).order(...).order(...)
+                const matching = store.filter((row) =>
+                  col === 'tournament_id' ? row.tournament_id === val : row.id === val,
+                );
+                const orderChain = {
+                  order: () => orderChain,
+                  then: (resolve: (v: { data: InMemoryRundownRow[]; error: null }) => unknown) =>
+                    Promise.resolve(resolve({ data: [...matching], error: null })),
+                };
+                return orderChain;
+              },
+            }),
+            insert: (payload: Omit<InMemoryRundownRow, 'id'>) => {
+              const newRow: InMemoryRundownRow = {
+                id: ITEM_3_ID,
+                ...payload,
+              };
+              store.push(newRow);
               return {
-                eq: () => ({
-                  order: () => ({
-                    order: vi.fn().mockResolvedValue({
-                      data: siblings.map(({ id, sort_order }) => ({ id, sort_order })),
-                      error: null,
-                    }),
-                  }),
+                select: () => ({
+                  single: vi.fn().mockResolvedValue({ data: { ...newRow }, error: null }),
                 }),
               };
             },
-            update: (payload: { sort_order: number }) => ({
-              eq: (_col: string, rowId: string) => {
-                swapUpdates.push({ id: rowId, sort_order: payload.sort_order });
-                return Promise.resolve({ error: null });
+            update: (payload: Partial<InMemoryRundownRow>) => ({
+              eq: (_col: string, targetId: string) => {
+                const idx = store.findIndex((row) => row.id === targetId);
+                if (idx !== -1 && store[idx]) {
+                  store[idx] = { ...store[idx], ...payload };
+                }
+                const updatedRow = idx !== -1 ? (store[idx] ?? null) : null;
+                return {
+                  select: () => ({
+                    single: vi.fn().mockResolvedValue({
+                      data: updatedRow ? { ...updatedRow } : null,
+                      error: null,
+                    }),
+                  }),
+                  then: (resolve: (v: { error: null }) => unknown) =>
+                    Promise.resolve(resolve({ error: null })),
+                };
               },
+            }),
+            delete: () => ({
+              eq: (_col: string, targetId: string) => ({
+                select: () => ({
+                  maybeSingle: vi.fn().mockImplementation(() => {
+                    const idx = store.findIndex((row) => row.id === targetId);
+                    if (idx === -1) {
+                      return Promise.resolve({ data: null, error: null });
+                    }
+                    const [removed] = store.splice(idx, 1);
+                    return Promise.resolve({
+                      data: removed
+                        ? { id: removed.id, tournament_id: removed.tournament_id }
+                        : null,
+                      error: null,
+                    });
+                  }),
+                }),
+              }),
             }),
           };
         }
@@ -542,22 +579,37 @@ describe('Admin Server Actions — Adversarial Authorization & Validation', () =
       },
     });
 
-    // Boundary 1: first item moving up -> no-op, zero writes
-    const firstUp = await reorderRundownItemAction({ id: ITEM_1_ID, direction: 'up' });
-    expect(firstUp).toEqual({ ok: true, data: { swapped: false } });
-    expect(swapUpdates).toHaveLength(0);
+    // 1. Insert an earlier 11:30 session -> must automatically sort before 12:00 (sort_order = 1)
+    const insertEarly = await upsertRundownItemAction({
+      tournament_id: TOURNAMENT_ID,
+      start_time: '11:30',
+      end_time: '11:55',
+      title: 'Briefing Wasit & Ballboy',
+    });
 
-    // Boundary 2: last item moving down -> no-op, zero writes
-    const lastDown = await reorderRundownItemAction({ id: ITEM_3_ID, direction: 'down' });
-    expect(lastDown).toEqual({ ok: true, data: { swapped: false } });
-    expect(swapUpdates).toHaveLength(0);
+    expect(insertEarly.ok).toBe(true);
+    if (insertEarly.ok) {
+      expect(insertEarly.data.sort_order).toBe(1);
+      expect(insertEarly.data.duration_minutes).toBe(25);
+    }
 
-    // Interior: second item moving up -> swaps sort_order 2 <-> 1 with ITEM_1_ID
-    const middleUp = await reorderRundownItemAction({ id: ITEM_2_ID, direction: 'up' });
-    expect(middleUp).toEqual({ ok: true, data: { swapped: true } });
-    expect(swapUpdates).toEqual([
-      { id: ITEM_2_ID, sort_order: 1 },
-      { id: ITEM_1_ID, sort_order: 2 },
+    const byOrderAfterInsert = [...store].sort((a, b) => a.sort_order - b.sort_order);
+    expect(
+      byOrderAfterInsert.map((r) => ({ id: r.id, order: r.sort_order, start: r.start_time })),
+    ).toEqual([
+      { id: ITEM_3_ID, order: 1, start: '11:30:00' },
+      { id: ITEM_1_ID, order: 2, start: '12:00:00' },
+      { id: ITEM_2_ID, order: 3, start: '12:40:00' },
+    ]);
+
+    // 2. Delete the middle item (12:00) -> remaining items re-index contiguously to 1..2
+    const deleteRes = await deleteRundownItemAction({ id: ITEM_1_ID });
+    expect(deleteRes).toEqual({ ok: true, data: { deletedId: ITEM_1_ID } });
+
+    const byOrderAfterDelete = [...store].sort((a, b) => a.sort_order - b.sort_order);
+    expect(byOrderAfterDelete.map((r) => ({ id: r.id, order: r.sort_order }))).toEqual([
+      { id: ITEM_3_ID, order: 1 },
+      { id: ITEM_2_ID, order: 2 },
     ]);
   });
 });

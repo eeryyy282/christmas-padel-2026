@@ -59,11 +59,6 @@ export const updateRundownStatusSchema = z.object({
   complete_previous_ongoing: z.boolean().optional(),
 });
 
-export const reorderRundownItemSchema = z.object({
-  id: z.string().uuid(copy.validation.invalidUuid),
-  direction: z.enum(['up', 'down']),
-});
-
 export const deleteRundownItemSchema = z.object({
   id: z.string().uuid(copy.validation.invalidUuid),
 });
@@ -71,5 +66,4 @@ export const deleteRundownItemSchema = z.object({
 export type RundownStatusInput = z.infer<typeof rundownStatusSchema>;
 export type UpsertRundownItemInput = z.infer<typeof upsertRundownItemSchema>;
 export type UpdateRundownStatusInput = z.infer<typeof updateRundownStatusSchema>;
-export type ReorderRundownItemInput = z.infer<typeof reorderRundownItemSchema>;
 export type DeleteRundownItemInput = z.infer<typeof deleteRundownItemSchema>;

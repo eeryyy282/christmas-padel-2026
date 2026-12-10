@@ -1,9 +1,14 @@
 'use client';
 
-import { useId, useMemo } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ArrowRight, ChevronDown, Info, MapPin, Search, X } from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { PadelRacketEmblem } from '@/components/ui/padel-illustrations';
 import { id as copy } from '@/i18n/id';
 import {
+  buildTeamSlotBadge,
   buildTeamsByIdMap,
+  filterPoolsByTeamSearch,
   formatPlayerPairSubtitle,
   formatSignedDiff,
   getPoolMatchesSummary,
@@ -24,38 +29,157 @@ const MATCH_STATUS_META: Record<MatchStatus, { label: string; className: string 
   },
   completed: {
     label: copy.knockout.matchStatus.completed,
-    className: 'bg-emerald-50 font-semibold text-success border border-emerald-200',
+    className: 'border border-emerald-200 bg-emerald-50 font-semibold text-success',
   },
   walkover: {
     label: copy.knockout.matchStatus.walkover,
-    className: 'bg-amber-50 font-semibold text-warning border border-amber-200',
+    className: 'border border-amber-200 bg-amber-50 font-semibold text-warning',
   },
 };
+
+function ColumnLegendPopover() {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [isOpen, setIsOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('touchstart', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('touchstart', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen]);
+
+  const items = [
+    { abbr: copy.pools.columns.played, desc: copy.pools.columnDescriptions.played },
+    { abbr: copy.pools.columns.wins, desc: copy.pools.columnDescriptions.wins },
+    { abbr: copy.pools.columns.losses, desc: copy.pools.columnDescriptions.losses },
+    { abbr: copy.pools.columns.gameDiff, desc: copy.pools.columnDescriptions.gameDiff },
+  ];
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen((prev) => !prev)}
+        className={`inline-flex h-10 items-center gap-1.5 rounded border px-3 text-xs font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-court-blue ${
+          isOpen
+            ? 'border-court-navy bg-court-navy text-white'
+            : 'border-border bg-surface-elevated text-ink hover:border-court-navy/45'
+        }`}
+      >
+        <Info
+          aria-hidden="true"
+          className={`h-3.5 w-3.5 ${isOpen ? 'text-optic-lime' : 'text-court-blue'}`}
+        />
+        <span>{copy.pools.infoButtonLabel}</span>
+      </button>
+
+      <AnimatePresence>
+        {isOpen ? (
+          <motion.div
+            role="dialog"
+            aria-label={copy.pools.infoPopoverTitle}
+            initial={{ opacity: 0, y: -4, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.98 }}
+            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            className="absolute right-0 top-[calc(100%+6px)] z-30 w-72 rounded-md border border-border bg-surface-elevated p-3 shadow-lg"
+          >
+            <div className="mb-2 border-b border-border-subtle pb-1.5 text-xs font-bold text-ink">
+              {copy.pools.infoPopoverTitle}
+            </div>
+            <dl className="space-y-1.5 text-xs">
+              {items.map((item) => (
+                <div key={item.abbr} className="flex items-start gap-2.5">
+                  <dt className="font-scoreboard flex h-5 w-7 shrink-0 items-center justify-center rounded bg-court-navy text-[11px] font-bold text-optic-lime">
+                    {item.abbr}
+                  </dt>
+                  <dd className="leading-snug text-ink-muted">{item.desc}</dd>
+                </div>
+              ))}
+            </dl>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+    </div>
+  );
+}
 
 function PoolCard({
   poolData,
   teamsById,
   matches,
+  matchedTeamIds,
 }: {
   poolData: PoolWithStandings;
   teamsById: ReadonlyMap<string, TeamRow>;
   matches: ReturnType<typeof getPoolMatchesSummary>;
+  matchedTeamIds: ReadonlySet<string>;
 }) {
   const { pool, standings } = poolData;
+  const [isMatchesOpen, setIsMatchesOpen] = useState(false);
+  const disclosureId = useId();
+
   const expectedTotal = matches.totalCount > 0 ? matches.totalCount : 6;
+  const completionPct = Math.min(100, Math.round((matches.completedCount / expectedTotal) * 100));
   const showQualificationMarkers = poolHasStandingActivity(poolData) || matches.completedCount > 0;
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-md border border-border bg-surface-elevated">
-      <header className="flex items-center justify-between gap-2 bg-court-navy px-4 py-3 text-white">
-        <h3 className="text-base font-bold tracking-tight text-white">{pool.name}</h3>
-        <span
-          className={`font-scoreboard text-xs font-semibold ${
-            matches.completedCount > 0 ? 'text-optic-lime' : 'text-slate-300'
-          }`}
-        >
-          {matches.completedCount}/{expectedTotal} {copy.pools.matchesProgressLabel}
-        </span>
+    <article className="flex flex-col overflow-hidden rounded-md border border-border bg-surface-elevated transition-all duration-150 ease-out hover:border-court-navy/45 hover:shadow-xs">
+      {/* Dark Premier Court Header + 3px Bottom Completion Progress Bar */}
+      <header className="bg-court-navy text-white">
+        <div className="flex items-center justify-between gap-2 px-4 py-3">
+          <div className="flex items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="font-heading flex h-7 w-7 items-center justify-center rounded border border-white/15 bg-court-navy-elevated text-xs font-bold text-optic-lime"
+            >
+              {pool.code}
+            </span>
+            <h3 className="text-sm font-bold tracking-wide text-white">{pool.name}</h3>
+          </div>
+
+          <span
+            className={`text-xs font-medium ${
+              matches.completedCount > 0 ? 'text-optic-lime' : 'text-slate-300'
+            }`}
+          >
+            <span className="font-scoreboard-inline font-semibold">
+              {matches.completedCount}/{expectedTotal}
+            </span>{' '}
+            {copy.pools.matchesShortLabel}
+          </span>
+        </div>
+
+        {/* 3px Completion Progress Bar along header bottom edge */}
+        <div className="h-[3px] w-full bg-court-navy-elevated">
+          <div
+            style={{ width: `${completionPct}%` }}
+            className="h-full bg-optic-lime transition-[width] duration-300 ease-out"
+          />
+        </div>
       </header>
 
       <div className="flex-1 overflow-x-auto">
@@ -65,7 +189,7 @@ function PoolCard({
           </caption>
           <thead>
             <tr className="border-b border-border-subtle bg-surface-subtle text-xs font-semibold text-ink-muted">
-              <th scope="col" className="w-8 py-2 pl-4 pr-1">
+              <th scope="col" className="w-10 py-2 pl-3.5 pr-1">
                 {copy.pools.columns.rank}
               </th>
               <th scope="col" className="px-2 py-2">
@@ -80,54 +204,75 @@ function PoolCard({
               <th scope="col" className="w-8 px-1.5 py-2 text-right">
                 {copy.pools.columns.losses}
               </th>
-              <th scope="col" className="w-11 py-2 pl-1.5 pr-4 text-right">
+              <th scope="col" className="w-13 py-2 pl-1.5 pr-3.5 text-right">
                 {copy.pools.columns.gameDiff}
               </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border-subtle">
             {standings.map((entry) => {
+              const teamRow = teamsById.get(entry.teamId);
+              const slotBadge = buildTeamSlotBadge(pool.code, teamRow?.slot_number, entry.rank);
               const subtitle = formatPlayerPairSubtitle(entry.player1Name, entry.player2Name);
               const isQualifiedWinner = showQualificationMarkers && entry.rank === 1;
               const isQualifiedRunnerUp = showQualificationMarkers && entry.rank === 2;
+              const isSearchHit = matchedTeamIds.has(entry.teamId);
+              const hasTeamActivity = entry.played > 0 || entry.isManualOverride;
 
-              const rowBgClass = isQualifiedWinner
-                ? 'bg-slate-50'
-                : isQualifiedRunnerUp
-                  ? 'bg-amber-50/35'
-                  : 'bg-surface-elevated';
+              const rowBgClass = isSearchHit
+                ? 'bg-blue-50/85 ring-2 ring-inset ring-court-blue'
+                : isQualifiedWinner
+                  ? 'bg-slate-50/90'
+                  : isQualifiedRunnerUp
+                    ? 'bg-amber-50/35'
+                    : 'bg-surface-elevated';
 
               const leftBorderClass = isQualifiedWinner
-                ? 'border-l-4 border-l-court-navy pl-3'
+                ? 'border-l-4 border-l-court-navy pl-2.5'
                 : isQualifiedRunnerUp
-                  ? 'border-l-4 border-l-bronze pl-3'
-                  : 'pl-4';
+                  ? 'border-l-4 border-l-bronze pl-2.5'
+                  : 'pl-3.5';
 
-              const diffColorClass =
-                entry.gameDiff > 0
-                  ? 'text-success'
-                  : entry.gameDiff < 0
-                    ? 'text-danger'
-                    : 'text-ink-muted';
+              let rankPillClass = 'text-ink-muted';
+              if (isQualifiedWinner) {
+                rankPillClass = 'bg-court-navy font-bold text-optic-lime';
+              } else if (isQualifiedRunnerUp) {
+                rankPillClass = 'border border-amber-300 bg-amber-100 font-bold text-amber-900';
+              }
 
               return (
-                <tr key={entry.teamId} className={`align-top ${rowBgClass}`}>
-                  <th
-                    scope="row"
-                    className={`font-scoreboard py-2.5 pr-1 text-xs font-semibold text-ink ${leftBorderClass}`}
-                  >
-                    {entry.rank}
+                <tr
+                  key={entry.teamId}
+                  className={`align-top transition-colors duration-150 hover:bg-surface-subtle/90 ${rowBgClass}`}
+                >
+                  <th scope="row" className={`py-2.5 pr-1 font-normal ${leftBorderClass}`}>
+                    <span
+                      className={`font-scoreboard inline-flex h-6 w-6 items-center justify-center rounded text-xs font-semibold ${rankPillClass}`}
+                    >
+                      {entry.rank}
+                    </span>
                   </th>
+
                   <td className="px-2 py-2.5">
-                    <div className="font-heading text-sm font-semibold leading-snug text-ink">
-                      {entry.displayName}
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-scoreboard inline-flex shrink-0 items-center rounded border border-border-subtle bg-surface-subtle px-1.5 py-0.5 text-[10px] font-semibold text-ink-muted">
+                        {slotBadge}
+                      </span>
+                      <span
+                        className={`font-heading text-sm font-semibold leading-snug ${
+                          isSearchHit ? 'font-bold text-court-blue' : 'text-ink'
+                        }`}
+                      >
+                        {entry.displayName}
+                      </span>
                     </div>
+
                     {subtitle ? (
-                      <div className="mt-0.5 text-xs text-ink-muted">{subtitle}</div>
+                      <div className="mt-0.5 pl-7 text-xs text-ink-muted">{subtitle}</div>
                     ) : null}
 
                     {entry.isManualOverride || entry.needsRefereeDecision ? (
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-7">
                         {entry.isManualOverride ? (
                           <span
                             title={entry.overrideNote ?? undefined}
@@ -145,22 +290,35 @@ function PoolCard({
                     ) : null}
 
                     {entry.isManualOverride && entry.overrideNote ? (
-                      <p className="mt-0.5 text-[11px] text-ink-muted">{entry.overrideNote}</p>
+                      <p className="mt-0.5 pl-7 text-[11px] text-ink-muted">{entry.overrideNote}</p>
                     ) : null}
                   </td>
-                  <td className="font-scoreboard px-1.5 py-2.5 text-right text-xs font-medium text-ink-muted">
+
+                  <td className="font-scoreboard px-1.5 py-2.5 text-right text-sm font-medium text-ink-muted">
                     {entry.played}
                   </td>
-                  <td className="font-scoreboard px-1.5 py-2.5 text-right text-xs font-bold text-ink">
+                  <td className="font-scoreboard px-1.5 py-2.5 text-right text-sm font-bold text-ink">
                     {entry.wins}
                   </td>
-                  <td className="font-scoreboard px-1.5 py-2.5 text-right text-xs font-medium text-ink-muted">
+                  <td className="font-scoreboard px-1.5 py-2.5 text-right text-sm font-medium text-ink-muted">
                     {entry.losses}
                   </td>
-                  <td
-                    className={`font-scoreboard py-2.5 pl-1.5 pr-4 text-right text-xs font-bold ${diffColorClass}`}
-                  >
-                    {formatSignedDiff(entry.gameDiff)}
+                  <td className="py-2.5 pl-1.5 pr-3.5 text-right">
+                    {hasTeamActivity && entry.gameDiff !== 0 ? (
+                      <span
+                        className={`font-scoreboard inline-flex min-w-[2.1rem] items-center justify-center rounded border px-1.5 py-0.5 text-xs font-bold ${
+                          entry.gameDiff > 0
+                            ? 'border-emerald-200/80 bg-emerald-50 text-success'
+                            : 'border-red-200/70 bg-red-50/80 text-danger'
+                        }`}
+                      >
+                        {formatSignedDiff(entry.gameDiff)}
+                      </span>
+                    ) : (
+                      <span className="font-scoreboard text-sm font-medium text-ink-muted">
+                        {formatSignedDiff(entry.gameDiff)}
+                      </span>
+                    )}
                   </td>
                 </tr>
               );
@@ -169,113 +327,161 @@ function PoolCard({
         </table>
       </div>
 
-      <details className="pool-disclosure border-t border-border-subtle bg-surface-subtle">
-        <summary className="flex min-h-[44px] cursor-pointer items-center justify-between gap-2 px-4 py-2.5 text-xs font-semibold text-ink transition-colors duration-150 ease-out hover:bg-surface-muted/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-court-blue">
+      {/* Smooth Animated Match History Mini-Scoreboard Drawer */}
+      <div className="border-t border-border-subtle bg-surface-subtle">
+        <button
+          type="button"
+          aria-expanded={isMatchesOpen}
+          aria-controls={disclosureId}
+          onClick={() => setIsMatchesOpen((prev) => !prev)}
+          className="flex min-h-[44px] w-full items-center justify-between gap-2 px-4 py-2.5 text-xs font-semibold text-ink transition-colors duration-150 ease-out hover:bg-surface-muted/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-court-blue"
+        >
           <span className="inline-flex items-center gap-2">
-            <svg
+            <ChevronDown
               aria-hidden="true"
-              viewBox="0 0 16 16"
-              fill="none"
-              className="pool-disclosure-chevron h-3.5 w-3.5 text-ink-muted"
-            >
-              <path
-                d="M4 6l4 4 4-4"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+              className={`h-3.5 w-3.5 text-ink-muted transition-transform duration-150 ${
+                isMatchesOpen ? 'rotate-180' : ''
+              }`}
+            />
             <span>
-              {copy.pools.actions.viewMatches} ({matches.totalCount})
+              {isMatchesOpen ? copy.pools.actions.hideMatches : copy.pools.actions.viewMatches} (
+              <span className="font-scoreboard-inline">{matches.totalCount}</span>)
             </span>
           </span>
-          <span className="font-scoreboard text-[11px] font-medium text-ink-muted">
+          <span className="font-scoreboard-inline text-xs font-medium text-ink-muted">
             {matches.completedCount}/{expectedTotal}
           </span>
-        </summary>
+        </button>
 
-        <div className="border-t border-border-subtle bg-surface-elevated px-4 py-3">
-          {matches.matches.length === 0 ? (
-            <p className="text-xs text-ink-muted">{copy.pools.matchesEmpty}</p>
-          ) : (
-            <ul className="divide-y divide-border-subtle">
-              {matches.matches.map((match) => {
-                const teamA = resolveMatchTeamDisplay(
-                  match.team_a_id,
-                  match.team_a_placeholder,
-                  teamsById,
-                  copy.common.tbd,
-                );
-                const teamB = resolveMatchTeamDisplay(
-                  match.team_b_id,
-                  match.team_b_placeholder,
-                  teamsById,
-                  copy.common.tbd,
-                );
-                const statusMeta = MATCH_STATUS_META[match.status];
-                const hasScores = match.score_a !== null && match.score_b !== null;
-                const aWon =
-                  match.winner_team_id !== null && match.winner_team_id === match.team_a_id;
-                const bWon =
-                  match.winner_team_id !== null && match.winner_team_id === match.team_b_id;
+        <AnimatePresence initial={false}>
+          {isMatchesOpen ? (
+            <motion.div
+              id={disclosureId}
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              className="overflow-hidden"
+            >
+              <div className="border-t border-border-subtle bg-surface-elevated p-3">
+                {matches.matches.length === 0 ? (
+                  <div className="flex items-center gap-2.5 rounded border border-dashed border-border bg-surface-subtle px-3 py-2.5 text-xs text-ink-muted">
+                    <PadelRacketEmblem variant="light" className="h-7 w-7" />
+                    <span>{copy.pools.matchesEmpty}</span>
+                  </div>
+                ) : (
+                  <ul className="space-y-2">
+                    {matches.matches.map((match) => {
+                      const teamA = resolveMatchTeamDisplay(
+                        match.team_a_id,
+                        match.team_a_placeholder,
+                        teamsById,
+                        copy.common.tbd,
+                      );
+                      const teamB = resolveMatchTeamDisplay(
+                        match.team_b_id,
+                        match.team_b_placeholder,
+                        teamsById,
+                        copy.common.tbd,
+                      );
+                      const statusMeta = MATCH_STATUS_META[match.status];
+                      const hasScores = match.score_a !== null && match.score_b !== null;
+                      const aWon =
+                        match.winner_team_id !== null && match.winner_team_id === match.team_a_id;
+                      const bWon =
+                        match.winner_team_id !== null && match.winner_team_id === match.team_b_id;
 
-                return (
-                  <li key={match.id} className="py-2 first:pt-0 last:pb-0">
-                    <div className="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
-                      <span className="font-scoreboard font-medium">
-                        {match.match_code}
-                        {match.court_name ? ` · ${match.court_name}` : ''}
-                      </span>
-                      <span
-                        className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] ${statusMeta.className}`}
-                      >
-                        {statusMeta.label}
-                      </span>
-                    </div>
+                      return (
+                        <li
+                          key={match.id}
+                          className="rounded border border-border-subtle bg-surface-subtle px-2.5 py-2"
+                        >
+                          <div className="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-scoreboard-inline font-semibold text-ink">
+                                {match.match_code}
+                              </span>
+                              {match.court_name ? (
+                                <span className="inline-flex items-center gap-1 rounded bg-surface-elevated px-1.5 py-0.5 text-[10px] font-medium text-ink-muted">
+                                  <MapPin aria-hidden="true" className="h-2.5 w-2.5" />
+                                  <span>{match.court_name}</span>
+                                </span>
+                              ) : null}
+                            </div>
 
-                    <div className="mt-1 grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-xs">
-                      <span
-                        className={`truncate ${
-                          aWon
-                            ? 'font-bold text-ink'
-                            : teamA.isPlaceholder
-                              ? 'text-ink-muted'
-                              : 'text-ink'
-                        }`}
-                      >
-                        {teamA.name}
-                      </span>
+                            <span
+                              className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] ${statusMeta.className}`}
+                            >
+                              {statusMeta.label}
+                            </span>
+                          </div>
 
-                      <span
-                        className={`font-scoreboard rounded px-2 py-0.5 text-center font-bold ${
-                          hasScores
-                            ? 'bg-court-navy text-optic-lime'
-                            : 'bg-surface-muted text-ink-muted'
-                        }`}
-                      >
-                        {hasScores ? `${match.score_a} - ${match.score_b}` : copy.common.vs}
-                      </span>
+                          {/* Mini Scoreboard Strip */}
+                          <div className="mt-1.5 grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-xs">
+                            <span
+                              className={`truncate ${
+                                aWon
+                                  ? 'font-bold text-ink'
+                                  : teamA.isPlaceholder
+                                    ? 'text-ink-muted'
+                                    : 'font-medium text-ink'
+                              }`}
+                            >
+                              {teamA.name}
+                            </span>
 
-                      <span
-                        className={`truncate text-right ${
-                          bWon
-                            ? 'font-bold text-ink'
-                            : teamB.isPlaceholder
-                              ? 'text-ink-muted'
-                              : 'text-ink'
-                        }`}
-                      >
-                        {teamB.name}
-                      </span>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-      </details>
+                            {hasScores ? (
+                              <span className="inline-flex items-center gap-1">
+                                <span
+                                  className={`font-scoreboard flex min-w-[1.65rem] items-center justify-center rounded px-1.5 py-0.5 text-xs font-bold ${
+                                    aWon
+                                      ? 'bg-court-navy text-optic-lime'
+                                      : 'border border-border bg-surface-elevated text-ink'
+                                  }`}
+                                >
+                                  {match.score_a}
+                                </span>
+                                <span aria-hidden="true" className="text-[10px] text-ink-muted">
+                                  -
+                                </span>
+                                <span
+                                  className={`font-scoreboard flex min-w-[1.65rem] items-center justify-center rounded px-1.5 py-0.5 text-xs font-bold ${
+                                    bWon
+                                      ? 'bg-court-navy text-optic-lime'
+                                      : 'border border-border bg-surface-elevated text-ink'
+                                  }`}
+                                >
+                                  {match.score_b}
+                                </span>
+                              </span>
+                            ) : (
+                              <span className="font-scoreboard rounded bg-surface-muted px-2 py-0.5 text-[11px] font-semibold text-ink-muted">
+                                {copy.common.vs}
+                              </span>
+                            )}
+
+                            <span
+                              className={`truncate text-right ${
+                                bWon
+                                  ? 'font-bold text-ink'
+                                  : teamB.isPlaceholder
+                                    ? 'text-ink-muted'
+                                    : 'font-medium text-ink'
+                              }`}
+                            >
+                              {teamB.name}
+                            </span>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
+      </div>
     </article>
   );
 }
@@ -283,6 +489,26 @@ function PoolCard({
 export function PoolsView() {
   const { poolStandings, snapshot } = useTournament();
   const headingId = useId();
+  const searchInputId = useId();
+
+  const [rawSearch, setRawSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  useEffect(() => {
+    const trimmed = rawSearch.trim();
+    if (!trimmed) {
+      setDebouncedSearch('');
+      return;
+    }
+
+    const timerId = window.setTimeout(() => {
+      setDebouncedSearch(rawSearch);
+    }, 140);
+
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [rawSearch]);
 
   const teamsById = useMemo(() => buildTeamsByIdMap(snapshot.teams), [snapshot.teams]);
 
@@ -294,39 +520,128 @@ export function PoolsView() {
     return map;
   }, [poolStandings, snapshot.matches]);
 
+  const searchResult = useMemo(
+    () => filterPoolsByTeamSearch(poolStandings, teamsById, debouncedSearch),
+    [debouncedSearch, poolStandings, teamsById],
+  );
+
   return (
     <section aria-labelledby={headingId} className="space-y-4">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <h2 id={headingId} className="text-lg font-bold tracking-tight text-ink">
-          {copy.pools.title}
-        </h2>
+      {/* Group Stage Control Bar: Title + Search Input + Pathway Chips + Column Info Popover */}
+      <div className="rounded-md border border-border bg-surface-elevated p-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 id={headingId} className="text-lg font-bold tracking-tight text-ink">
+              {copy.pools.title}
+            </h2>
 
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-border bg-surface-elevated px-3 py-2 text-xs text-ink-muted">
-          <span className="inline-flex items-center gap-2 font-semibold text-ink">
-            <span aria-hidden="true" className="inline-block h-3 w-1 rounded-xs bg-court-navy" />
-            {copy.pools.legend.rankOne}
-          </span>
-          <span className="inline-flex items-center gap-2 font-semibold text-ink">
-            <span aria-hidden="true" className="inline-block h-3 w-1 rounded-xs bg-bronze" />
-            {copy.pools.legend.rankTwo}
-          </span>
-          <span className="font-scoreboard text-[11px] text-ink-muted">
-            {copy.pools.legend.columnsNote}
-          </span>
+            {/* Clean Visual Qualification Pathway Chips */}
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 rounded border border-border bg-surface-subtle px-2.5 py-1 font-semibold text-ink">
+                <span className="font-scoreboard inline-flex h-4 w-4 items-center justify-center rounded-xs bg-court-navy text-[10px] font-bold text-optic-lime">
+                  1
+                </span>
+                <span>{copy.pools.pathway.winnerBadge}</span>
+                <ArrowRight aria-hidden="true" className="h-3 w-3 text-ink-muted" />
+                <span className="text-court-navy">{copy.pools.pathway.winnerTarget}</span>
+              </span>
+
+              <span className="inline-flex items-center gap-1.5 rounded border border-amber-200 bg-amber-50/70 px-2.5 py-1 font-semibold text-ink">
+                <span className="font-scoreboard inline-flex h-4 w-4 items-center justify-center rounded-xs border border-amber-300 bg-amber-100 text-[10px] font-bold text-amber-900">
+                  2
+                </span>
+                <span>{copy.pools.pathway.runnerUpBadge}</span>
+                <ArrowRight aria-hidden="true" className="h-3 w-3 text-ink-muted" />
+                <span className="text-amber-800">{copy.pools.pathway.runnerUpTarget}</span>
+              </span>
+            </div>
+          </div>
+
+          {/* Quick Search + Interactive Column Info Popover */}
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1 sm:w-64 lg:w-72">
+              <label htmlFor={searchInputId} className="sr-only">
+                {copy.pools.searchAriaLabel}
+              </label>
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
+              />
+              <input
+                id={searchInputId}
+                type="search"
+                value={rawSearch}
+                onChange={(e) => setRawSearch(e.target.value)}
+                placeholder={copy.pools.searchPlaceholder}
+                className="h-10 w-full rounded border border-border bg-surface-subtle pl-9 pr-8 text-xs text-ink transition-colors duration-150 placeholder:text-ink-muted hover:border-court-navy/45 focus:bg-surface-elevated focus-visible:border-court-blue focus-visible:outline-2 focus-visible:outline-court-blue"
+              />
+              {rawSearch ? (
+                <button
+                  type="button"
+                  aria-label={copy.pools.clearSearchAria}
+                  onClick={() => {
+                    setRawSearch('');
+                    setDebouncedSearch('');
+                  }}
+                  className="absolute right-1.5 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-court-blue"
+                >
+                  <X aria-hidden="true" className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
+            </div>
+
+            <ColumnLegendPopover />
+          </div>
         </div>
+
+        {searchResult.isFiltering && searchResult.totalMatchedTeams > 0 ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mt-2.5 text-xs font-medium text-court-blue"
+          >
+            <span className="font-scoreboard-inline font-bold">
+              {searchResult.totalMatchedTeams}
+            </span>{' '}
+            {copy.pools.searchResultCountSuffix}
+          </div>
+        ) : null}
       </div>
 
       {poolStandings.length === 0 ? (
-        <div className="rounded-md border border-border bg-surface-elevated p-6 text-sm text-ink-muted">
-          {copy.pools.empty}
+        <div className="flex items-center gap-3 rounded-md border border-border bg-surface-elevated p-6 text-sm text-ink-muted">
+          <PadelRacketEmblem variant="light" className="h-9 w-9" />
+          <span>{copy.pools.empty}</span>
+        </div>
+      ) : searchResult.filteredPools.length === 0 ? (
+        <div className="flex flex-col items-start justify-between gap-4 rounded-md border border-border bg-surface-elevated p-6 sm:flex-row sm:items-center">
+          <div className="flex items-start gap-3">
+            <PadelRacketEmblem variant="light" className="h-9 w-9" />
+            <div>
+              <h3 className="text-sm font-bold text-ink">{copy.pools.searchEmptyTitle}</h3>
+              <p className="mt-0.5 text-xs text-ink-muted">{copy.pools.searchEmptyDescription}</p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setRawSearch('');
+              setDebouncedSearch('');
+            }}
+            className="inline-flex h-10 shrink-0 items-center rounded bg-court-navy px-3.5 text-xs font-bold text-white transition-colors hover:bg-court-navy-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-court-blue"
+          >
+            {copy.pools.resetSearchButton}
+          </button>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {poolStandings.map((poolData) => (
+          {searchResult.filteredPools.map((poolData) => (
             <PoolCard
               key={poolData.pool.id}
               poolData={poolData}
               teamsById={teamsById}
+              matchedTeamIds={searchResult.matchedTeamIds}
               matches={
                 poolMatchesByPoolId.get(poolData.pool.id) ?? {
                   matches: [],

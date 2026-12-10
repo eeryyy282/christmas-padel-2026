@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { MatchRow, PoolRow, RundownItemRow, TeamRow } from '@/lib/supabase/types';
 import { computeAllPoolStandings, resolveBracketState } from '@/lib/tournament-engine';
 import {
+  buildTeamSlotBadge,
   buildTeamsByIdMap,
+  classifyRundownPhase,
+  compareRundownItemsChronologically,
+  filterPoolsByTeamSearch,
   filterRundownItems,
   formatIndonesianDate,
   formatPlayerPairSubtitle,
@@ -456,5 +460,108 @@ describe('public view helpers', () => {
 
     expect(po1A).toEqual({ name: 'RU Grup A', subtitle: null, isPlaceholder: true });
     expect(qf1A).toEqual({ name: 'Juara Grup #1', subtitle: null, isPlaceholder: true });
+  });
+
+  it('sorts rundown items chronologically by start_time -> end_time -> sort_order and classifies phases accurately', () => {
+    const items: RundownItemRow[] = [
+      { ...makeRundownItem(1, 'pending', 'Opening'), start_time: '12:40:00', end_time: '12:55:00' },
+      {
+        ...makeRundownItem(5, 'pending', 'Briefing Wasit'),
+        start_time: '11:30:00',
+        end_time: '11:55:00',
+      },
+      {
+        ...makeRundownItem(2, 'pending', 'Registrasi Ulang & Check-in'),
+        start_time: '12:00:00',
+        end_time: '12:40:00',
+      },
+    ];
+
+    const sorted = [...items].sort(compareRundownItemsChronologically);
+    expect(sorted.map((item) => item.start_time)).toEqual(['11:30:00', '12:00:00', '12:40:00']);
+
+    expect(classifyRundownPhase({ title: 'Registrasi Ulang & Check-in', details: '' })).toBe(
+      'checkin',
+    );
+    expect(
+      classifyRundownPhase({
+        title: 'Babak Penyisihan - Sesi 1 (GRUP A, B, C dan D)',
+        details: '',
+      }),
+    ).toBe('group');
+    expect(classifyRundownPhase({ title: 'Babak Quarter Final (8 Besar)', details: '' })).toBe(
+      'knockout',
+    );
+    expect(classifyRundownPhase({ title: 'Babak Semi Final (4 Besar)', details: '' })).toBe(
+      'knockout',
+    );
+    expect(classifyRundownPhase({ title: 'FINAL & Perebutan Juara 3', details: '' })).toBe(
+      'championship',
+    );
+    expect(classifyRundownPhase({ title: 'Awarding, Foto Bersama & Closing', details: '' })).toBe(
+      'championship',
+    );
+  });
+
+  it('filters pools and highlights matching teams across Pools A-F by team name, player name, or slot code', () => {
+    const pools: PoolRow[] = [
+      { id: 'p-a', tournament_id: 't1', code: 'A', name: 'POOL A', sort_order: 1 },
+      { id: 'p-b', tournament_id: 't1', code: 'B', name: 'POOL B', sort_order: 2 },
+    ];
+    const teams: TeamRow[] = [
+      {
+        id: 't-a1',
+        tournament_id: 't1',
+        pool_id: 'p-a',
+        display_name: 'Garuda Smash',
+        player_1_name: 'Rizky',
+        player_2_name: 'Dimas',
+        slot_number: 1,
+        manual_wins: null,
+        manual_losses: null,
+        manual_game_diff: null,
+        manual_rank: null,
+        override_note: null,
+        created_at: '2026-12-10T00:00:00Z',
+        updated_at: '2026-12-10T00:00:00Z',
+      },
+      {
+        id: 't-b2',
+        tournament_id: 't1',
+        pool_id: 'p-b',
+        display_name: 'Reserve Aces',
+        player_1_name: 'Hendra',
+        player_2_name: 'Fajar',
+        slot_number: 2,
+        manual_wins: null,
+        manual_losses: null,
+        manual_game_diff: null,
+        manual_rank: null,
+        override_note: null,
+        created_at: '2026-12-10T00:00:00Z',
+        updated_at: '2026-12-10T00:00:00Z',
+      },
+    ];
+
+    expect(buildTeamSlotBadge('a', 1, 1)).toBe('A1');
+    expect(buildTeamSlotBadge('B', null, 3)).toBe('B3');
+
+    const teamsById = buildTeamsByIdMap(teams);
+    const standings = computeAllPoolStandings(pools, teams, []);
+
+    const byPlayer = filterPoolsByTeamSearch(standings, teamsById, 'fajar');
+    expect(byPlayer.isFiltering).toBe(true);
+    expect(byPlayer.filteredPools.map((p) => p.pool.code)).toEqual(['B']);
+    expect(byPlayer.matchedTeamIds.has('t-b2')).toBe(true);
+    expect(byPlayer.totalMatchedTeams).toBe(1);
+
+    const bySlot = filterPoolsByTeamSearch(standings, teamsById, 'a1');
+    expect(bySlot.filteredPools.map((p) => p.pool.code)).toEqual(['A']);
+    expect(bySlot.matchedTeamIds.has('t-a1')).toBe(true);
+
+    const noMatch = filterPoolsByTeamSearch(standings, teamsById, 'zzz-not-found');
+    expect(noMatch.isFiltering).toBe(true);
+    expect(noMatch.filteredPools).toHaveLength(0);
+    expect(noMatch.totalMatchedTeams).toBe(0);
   });
 });

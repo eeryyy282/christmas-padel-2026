@@ -1,5 +1,7 @@
 'use client';
 
+import { AnimatePresence, motion } from 'framer-motion';
+import { CalendarClock, Trophy, Users, type LucideIcon } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { id as copy } from '@/i18n/id';
@@ -12,12 +14,13 @@ import { RundownView } from './rundown-view';
 interface TabDefinition {
   key: PublicTabKey;
   label: string;
+  icon: LucideIcon;
 }
 
 const PUBLIC_TABS: readonly TabDefinition[] = [
-  { key: 'rundown', label: copy.tabs.rundown },
-  { key: 'pools', label: copy.tabs.pools },
-  { key: 'bracket', label: copy.tabs.knockout },
+  { key: 'rundown', label: copy.tabs.rundown, icon: CalendarClock },
+  { key: 'pools', label: copy.tabs.pools, icon: Users },
+  { key: 'bracket', label: copy.tabs.knockout, icon: Trophy },
 ];
 
 interface PublicTournamentShellProps {
@@ -85,6 +88,7 @@ export function PublicTournamentShell({ initialTab }: PublicTournamentShellProps
           >
             {PUBLIC_TABS.map((tab, index) => {
               const isSelected = activeTab === tab.key;
+              const Icon = tab.icon;
               return (
                 <button
                   key={tab.key}
@@ -98,11 +102,19 @@ export function PublicTournamentShell({ initialTab }: PublicTournamentShellProps
                   tabIndex={isSelected ? 0 : -1}
                   onClick={() => handleSelectTab(tab.key, index)}
                   onKeyDown={(event) => handleTabKeyDown(event, index)}
-                  className={`public-tab flex-none py-3.5 text-sm font-semibold transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-court-blue ${
+                  className={`public-tab inline-flex min-h-[46px] flex-none items-center gap-2 py-3 text-sm font-semibold transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-court-blue ${
                     isSelected ? 'text-court-navy' : 'text-ink-muted hover:text-court-navy'
                   }`}
                 >
-                  {tab.label}
+                  <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+                  <span>{tab.label}</span>
+                  {isSelected ? (
+                    <motion.span
+                      layoutId="public-active-tab-indicator"
+                      transition={{ type: 'spring', stiffness: 520, damping: 40 }}
+                      className="absolute inset-x-0 bottom-0 h-[3px] bg-court-navy"
+                    />
+                  ) : null}
                 </button>
               );
             })}
@@ -111,17 +123,21 @@ export function PublicTournamentShell({ initialTab }: PublicTournamentShellProps
       </nav>
 
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
-        <div role="tabpanel" aria-labelledby="public-tab-rundown" hidden={activeTab !== 'rundown'}>
-          {activeTab === 'rundown' ? <RundownView /> : null}
-        </div>
-
-        <div role="tabpanel" aria-labelledby="public-tab-pools" hidden={activeTab !== 'pools'}>
-          {activeTab === 'pools' ? <PoolsView /> : null}
-        </div>
-
-        <div role="tabpanel" aria-labelledby="public-tab-bracket" hidden={activeTab !== 'bracket'}>
-          {activeTab === 'bracket' ? <BracketView /> : null}
-        </div>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={activeTab}
+            role="tabpanel"
+            aria-labelledby={`public-tab-${activeTab}`}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.18, ease: 'easeOut' }}
+          >
+            {activeTab === 'rundown' ? <RundownView /> : null}
+            {activeTab === 'pools' ? <PoolsView /> : null}
+            {activeTab === 'bracket' ? <BracketView /> : null}
+          </motion.div>
+        </AnimatePresence>
       </main>
     </div>
   );

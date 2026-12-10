@@ -1,8 +1,19 @@
 'use client';
 
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  CalendarClock,
+  ExternalLink,
+  LogOut,
+  Settings,
+  Trophy,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { PadelRacketEmblem } from '@/components/ui/padel-illustrations';
 import { id as copy } from '@/i18n/id';
 import { signOutAdminAction } from '@/lib/actions/auth';
 import { parseAdminTabParam, type AdminTabKey } from '@/lib/public-helpers';
@@ -14,13 +25,14 @@ import { RundownManager } from './rundown-manager';
 interface AdminTabDefinition {
   key: AdminTabKey;
   label: string;
+  icon: LucideIcon;
 }
 
 const ADMIN_TABS: readonly AdminTabDefinition[] = [
-  { key: 'rundown', label: copy.admin.nav.rundown },
-  { key: 'pools', label: copy.admin.nav.poolsAndTeams },
-  { key: 'knockout', label: copy.admin.nav.knockout },
-  { key: 'settings', label: copy.admin.nav.settings },
+  { key: 'rundown', label: copy.admin.nav.rundown, icon: CalendarClock },
+  { key: 'pools', label: copy.admin.nav.poolsAndTeams, icon: Users },
+  { key: 'knockout', label: copy.admin.nav.knockout, icon: Trophy },
+  { key: 'settings', label: copy.admin.nav.settings, icon: Settings },
 ];
 
 interface AdminShellProps {
@@ -84,11 +96,8 @@ export function AdminShell({ session, snapshotResult, initialTab }: AdminShellPr
       <header className="court-header-pattern border-b border-court-navy-elevated text-white">
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span
-                aria-hidden="true"
-                className="inline-block h-2.5 w-2.5 rounded-full bg-optic-lime"
-              />
+            <div className="flex flex-wrap items-center gap-2.5">
+              <PadelRacketEmblem variant="dark" className="h-7 w-7" />
               <h1 className="text-base font-bold tracking-tight text-white sm:text-lg">
                 {copy.admin.title}
               </h1>
@@ -106,7 +115,7 @@ export function AdminShell({ session, snapshotResult, initialTab }: AdminShellPr
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2.5 sm:justify-end">
-            <div className="inline-flex items-center gap-2 rounded border border-white/15 bg-court-navy-elevated px-2.5 py-1.5 text-xs">
+            <div className="inline-flex h-9 items-center gap-2 rounded border border-white/15 bg-court-navy-elevated px-2.5 text-xs">
               <span className="font-semibold text-white">{session.profile.full_name}</span>
               <span
                 className={`rounded px-1.5 py-0.5 text-[10px] ${
@@ -122,17 +131,19 @@ export function AdminShell({ session, snapshotResult, initialTab }: AdminShellPr
             <div className="flex items-center gap-2">
               <Link
                 href="/"
-                className="inline-flex min-h-[38px] items-center rounded border border-white/25 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white transition-colors duration-150 ease-out hover:border-optic-lime hover:text-optic-lime focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-optic-lime"
+                className="inline-flex h-9 items-center gap-1.5 rounded border border-white/25 bg-white/5 px-3 text-xs font-semibold text-white transition-colors duration-150 ease-out hover:border-optic-lime hover:text-optic-lime focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-optic-lime"
               >
-                {copy.admin.nav.publicPortal}
+                <span>{copy.admin.nav.publicPortal}</span>
+                <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
               </Link>
 
               <form action={signOutAdminAction}>
                 <button
                   type="submit"
-                  className="inline-flex min-h-[38px] items-center rounded border border-white/25 bg-court-navy-elevated px-3 py-1.5 text-xs font-semibold text-slate-200 transition-colors duration-150 ease-out hover:border-red-300 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-optic-lime"
+                  className="inline-flex h-9 items-center gap-1.5 rounded border border-white/25 bg-court-navy-elevated px-3 text-xs font-semibold text-slate-200 transition-colors duration-150 ease-out hover:border-red-300 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-optic-lime"
                 >
-                  {copy.admin.login.logout}
+                  <LogOut aria-hidden="true" className="h-3.5 w-3.5" />
+                  <span>{copy.admin.login.logout}</span>
                 </button>
               </form>
             </div>
@@ -153,6 +164,7 @@ export function AdminShell({ session, snapshotResult, initialTab }: AdminShellPr
           >
             {ADMIN_TABS.map((tab, index) => {
               const isSelected = activeTab === tab.key;
+              const Icon = tab.icon;
               return (
                 <button
                   key={tab.key}
@@ -166,11 +178,19 @@ export function AdminShell({ session, snapshotResult, initialTab }: AdminShellPr
                   tabIndex={isSelected ? 0 : -1}
                   onClick={() => handleSelectTab(tab.key, index)}
                   onKeyDown={(event) => handleTabKeyDown(event, index)}
-                  className={`public-tab min-h-[44px] flex-none py-3 text-sm font-semibold transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-court-blue ${
+                  className={`public-tab inline-flex min-h-[46px] flex-none items-center gap-2 py-3 text-sm font-semibold transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-court-blue ${
                     isSelected ? 'text-court-navy' : 'text-ink-muted hover:text-court-navy'
                   }`}
                 >
-                  {tab.label}
+                  <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+                  <span>{tab.label}</span>
+                  {isSelected ? (
+                    <motion.span
+                      layoutId="admin-active-tab-indicator"
+                      transition={{ type: 'spring', stiffness: 520, damping: 40 }}
+                      className="absolute inset-x-0 bottom-0 h-[3px] bg-court-navy"
+                    />
+                  ) : null}
                 </button>
               );
             })}
@@ -194,11 +214,15 @@ export function AdminShell({ session, snapshotResult, initialTab }: AdminShellPr
             </p>
           </div>
         ) : (
-          <>
-            <div
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={activeTab}
               role="tabpanel"
-              aria-labelledby="admin-tab-rundown"
-              hidden={activeTab !== 'rundown'}
+              aria-labelledby={`admin-tab-${activeTab}`}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.18, ease: 'easeOut' }}
             >
               {activeTab === 'rundown' ? (
                 <RundownManager
@@ -206,58 +230,50 @@ export function AdminShell({ session, snapshotResult, initialTab }: AdminShellPr
                   initialItems={snapshot.rundownItems}
                 />
               ) : null}
-            </div>
 
-            <div role="tabpanel" aria-labelledby="admin-tab-pools" hidden={activeTab !== 'pools'}>
               {activeTab === 'pools' ? (
                 <section className="overflow-hidden rounded-md border border-border bg-surface-elevated">
                   <div className="bg-court-navy px-4 py-3 text-xs font-bold text-white">
                     {copy.admin.nav.poolsAndTeams}
                   </div>
-                  <div className="p-6">
-                    <h2 className="text-base font-bold text-ink">
-                      {copy.admin.placeholders.poolsTitle}
-                    </h2>
-                    <p className="mt-1.5 text-sm text-ink-muted">
-                      {copy.admin.placeholders.poolsDescription}
-                    </p>
+                  <div className="flex items-start gap-3.5 p-6">
+                    <PadelRacketEmblem variant="light" className="h-9 w-9" />
+                    <div>
+                      <h2 className="text-base font-bold text-ink">
+                        {copy.admin.placeholders.poolsTitle}
+                      </h2>
+                      <p className="mt-1 text-sm text-ink-muted">
+                        {copy.admin.placeholders.poolsDescription}
+                      </p>
+                    </div>
                   </div>
                 </section>
               ) : null}
-            </div>
 
-            <div
-              role="tabpanel"
-              aria-labelledby="admin-tab-knockout"
-              hidden={activeTab !== 'knockout'}
-            >
               {activeTab === 'knockout' ? (
                 <section className="overflow-hidden rounded-md border border-border bg-surface-elevated">
                   <div className="bg-court-navy px-4 py-3 text-xs font-bold text-white">
                     {copy.admin.nav.knockout}
                   </div>
-                  <div className="p-6">
-                    <h2 className="text-base font-bold text-ink">
-                      {copy.admin.placeholders.knockoutTitle}
-                    </h2>
-                    <p className="mt-1.5 text-sm text-ink-muted">
-                      {copy.admin.placeholders.knockoutDescription}
-                    </p>
+                  <div className="flex items-start gap-3.5 p-6">
+                    <PadelRacketEmblem variant="light" className="h-9 w-9" />
+                    <div>
+                      <h2 className="text-base font-bold text-ink">
+                        {copy.admin.placeholders.knockoutTitle}
+                      </h2>
+                      <p className="mt-1 text-sm text-ink-muted">
+                        {copy.admin.placeholders.knockoutDescription}
+                      </p>
+                    </div>
                   </div>
                 </section>
               ) : null}
-            </div>
 
-            <div
-              role="tabpanel"
-              aria-labelledby="admin-tab-settings"
-              hidden={activeTab !== 'settings'}
-            >
               {activeTab === 'settings' ? (
                 <EventSettingsForm tournament={snapshot.tournament} />
               ) : null}
-            </div>
-          </>
+            </motion.div>
+          </AnimatePresence>
         )}
       </main>
     </div>

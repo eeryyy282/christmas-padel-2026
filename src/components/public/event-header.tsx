@@ -1,8 +1,23 @@
 'use client';
 
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  ArrowUpRight,
+  Calendar,
+  ChevronDown,
+  Clock,
+  LayoutGrid,
+  MapPin,
+  SlidersHorizontal,
+  User,
+  Zap,
+} from 'lucide-react';
 import Link from 'next/link';
+import { useMemo, useState } from 'react';
+import { PadelCourtHeroArt, PadelRacketEmblem } from '@/components/ui/padel-illustrations';
 import { id as copy } from '@/i18n/id';
-import { formatIndonesianDate, formatTimeWindowWib } from '@/lib/public-helpers';
+import { formatIndonesianDate, formatTimeWib, formatTimeWindowWib } from '@/lib/public-helpers';
+import { MatchdayCountdown } from './matchday-countdown';
 import { useTournament, type RealtimeConnectionStatus } from './tournament-provider';
 
 const CONNECTION_META: Record<
@@ -28,92 +43,217 @@ const CONNECTION_META: Record<
 
 export function EventHeader() {
   const { snapshot, connectionStatus, rulesConfig, activeRundown } = useTournament();
-  const { tournament } = snapshot;
+  const { tournament, rundownItems, matches } = snapshot;
+  const [isRulesOpen, setIsRulesOpen] = useState(false);
 
   const formattedDate = formatIndonesianDate(tournament.event_date);
   const connection = CONNECTION_META[connectionStatus];
-  const rt = copy.header.raceToShort;
 
-  const ruleChips = [
-    `${rt.group} ${rt.prefix}${rulesConfig.group_race_to}`,
-    `${rt.playoff} ${rt.prefix}${rulesConfig.playoff_race_to}`,
-    `${rt.qf} ${rt.prefix}${rulesConfig.qf_race_to}`,
-    `${rt.sf} ${rt.prefix}${rulesConfig.sf_race_to}`,
-    `${rt.thirdPlace} ${rt.prefix}${rulesConfig.third_place_race_to}`,
-    `${rt.final} ${rt.prefix}${rulesConfig.final_race_to}`,
+  const kickoffTimeHm = useMemo(() => {
+    if (rundownItems.length === 0) {
+      return '12:00';
+    }
+    const sorted = [...rundownItems].sort((a, b) => a.sort_order - b.sort_order);
+    return sorted[0] ? formatTimeWib(sorted[0].start_time) : '12:00';
+  }, [rundownItems]);
+
+  const hasOngoingActivity = useMemo(
+    () =>
+      rundownItems.some((item) => item.status === 'ongoing') ||
+      matches.some((match) => match.status === 'ongoing'),
+    [matches, rundownItems],
+  );
+
+  const allSessionsCompleted = useMemo(
+    () => rundownItems.length > 0 && rundownItems.every((item) => item.status === 'completed'),
+    [rundownItems],
+  );
+
+  const stageRules = [
+    { label: copy.header.raceToStages.group, raceTo: rulesConfig.group_race_to },
+    { label: copy.header.raceToStages.playoff, raceTo: rulesConfig.playoff_race_to },
+    { label: copy.header.raceToStages.qf, raceTo: rulesConfig.qf_race_to },
+    { label: copy.header.raceToStages.sf, raceTo: rulesConfig.sf_race_to },
+    { label: copy.header.raceToStages.thirdPlace, raceTo: rulesConfig.third_place_race_to },
+    { label: copy.header.raceToStages.final, raceTo: rulesConfig.final_race_to },
   ];
 
   return (
     <header className="court-header-pattern border-b border-court-navy-elevated text-white">
-      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0 space-y-2">
-            <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
-              {tournament.title}
-            </h1>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-300">
-              <span className="font-semibold text-white">{tournament.venue}</span>
-              <span aria-hidden="true" className="text-slate-500">
-                ·
-              </span>
-              <span>{formattedDate}</span>
-              <span aria-hidden="true" className="text-slate-500">
-                ·
-              </span>
-              <span className="font-scoreboard text-white">{tournament.time_range_label}</span>
-              <span aria-hidden="true" className="text-slate-500">
-                ·
-              </span>
-              <span className="font-scoreboard text-slate-200">
-                {tournament.court_count} {copy.header.courtsLabel}
-              </span>
-            </div>
+      <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-6">
+        {/* Top Broadcast Utility Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex items-center gap-2.5">
+            <PadelRacketEmblem variant="dark" className="h-7 w-7" />
+            <span className="font-heading text-xs font-bold tracking-wide text-slate-200">
+              {copy.header.eyebrow}
+            </span>
           </div>
 
-          <div className="flex items-center justify-between gap-3 sm:justify-end">
+          <div className="flex items-center gap-2.5">
             <div
               role="status"
               aria-live="polite"
               aria-label={copy.header.connectionLabel}
-              className="inline-flex items-center gap-2 rounded border border-white/15 bg-court-navy-elevated px-2.5 py-1.5 text-xs font-medium"
+              className="inline-flex h-8 items-center gap-2 rounded border border-white/15 bg-court-navy-elevated px-2.5 text-xs font-medium"
             >
-              <span
-                aria-hidden="true"
-                className={`inline-block h-2 w-2 rounded-full ${connection.dotClass}`}
-              />
+              <span className="relative flex h-2 w-2">
+                {connectionStatus === 'live' ? (
+                  <span
+                    aria-hidden="true"
+                    className="animate-live-radar absolute inline-flex h-full w-full rounded-full bg-optic-lime"
+                  />
+                ) : null}
+                <span
+                  aria-hidden="true"
+                  className={`relative inline-flex h-2 w-2 rounded-full ${connection.dotClass}`}
+                />
+              </span>
               <span className={connection.textClass}>{connection.label}</span>
             </div>
 
             <Link
               href="/admin"
-              className="inline-flex items-center rounded border border-white/25 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white transition-colors duration-150 ease-out hover:border-optic-lime hover:text-optic-lime focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-optic-lime"
+              className="inline-flex h-8 items-center gap-1 rounded border border-white/25 bg-white/5 px-3 text-xs font-semibold text-white transition-colors duration-150 ease-out hover:border-optic-lime hover:text-optic-lime focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-optic-lime"
             >
-              {copy.header.adminLink}
+              <span>{copy.header.adminLink}</span>
+              <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
             </Link>
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3 text-xs">
-          <span className="rounded border border-white/15 bg-court-navy-elevated px-2.5 py-1 font-medium text-white">
-            {tournament.format_label}
-          </span>
+        {/* Desktop 2-Column Editorial Hero */}
+        <div className="mt-4 grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
+          <div className="min-w-0 space-y-3.5 lg:col-span-7">
+            <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl lg:text-[2rem]">
+              {tournament.title}
+            </h1>
 
-          {ruleChips.map((chip) => (
-            <span
-              key={chip}
-              className="font-scoreboard rounded border border-white/10 bg-court-navy-elevated/80 px-2 py-1 text-[11px] text-slate-200"
-            >
-              {chip}
-            </span>
-          ))}
+            {/* Uniform Optical text-sm Metadata Strip */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-200">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-white">
+                <MapPin aria-hidden="true" className="h-4 w-4 shrink-0 text-optic-lime" />
+                <span>{tournament.venue}</span>
+              </span>
 
-          {rulesConfig.golden_point ? (
-            <span className="rounded border border-optic-lime/40 bg-court-navy-elevated px-2.5 py-1 text-[11px] font-semibold text-optic-lime">
-              {copy.header.goldenPointLabel}
-            </span>
-          ) : null}
+              <span className="inline-flex items-center gap-1.5">
+                <Calendar aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400" />
+                <span>{formattedDate}</span>
+              </span>
+
+              <span className="inline-flex items-center gap-1.5 text-white">
+                <Clock aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400" />
+                <span className="font-scoreboard-inline font-medium">
+                  {tournament.time_range_label}
+                </span>
+              </span>
+
+              <span className="inline-flex items-center gap-1.5">
+                <LayoutGrid aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400" />
+                <span>
+                  <span className="font-scoreboard-inline font-semibold text-white">
+                    {tournament.court_count}
+                  </span>{' '}
+                  {copy.header.courtsLabel}
+                </span>
+              </span>
+            </div>
+
+            {/* Countdown + Compact Rules Summary Bar */}
+            <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
+              <MatchdayCountdown
+                eventDate={tournament.event_date}
+                kickoffTimeHm={kickoffTimeHm}
+                hasOngoingSession={hasOngoingActivity}
+                allSessionsCompleted={allSessionsCompleted}
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-white/10 pt-3 text-xs text-slate-200">
+              <span className="font-medium text-white">{tournament.format_label}</span>
+
+              {rulesConfig.golden_point ? (
+                <>
+                  <span aria-hidden="true" className="text-slate-500">
+                    ·
+                  </span>
+                  <span className="inline-flex items-center gap-1 font-semibold text-optic-lime">
+                    <Zap aria-hidden="true" className="h-3.5 w-3.5" />
+                    {copy.header.goldenPointLabel}
+                  </span>
+                </>
+              ) : null}
+
+              <button
+                type="button"
+                aria-expanded={isRulesOpen}
+                onClick={() => setIsRulesOpen((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 rounded border border-white/20 bg-court-navy-elevated px-2.5 py-1 text-xs font-semibold text-white transition-colors duration-150 hover:border-optic-lime hover:text-optic-lime focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-optic-lime"
+              >
+                <SlidersHorizontal aria-hidden="true" className="h-3.5 w-3.5" />
+                <span>{isRulesOpen ? copy.header.hideRules : copy.header.viewRules}</span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                    isRulesOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+
+          {/* Right Column: Bespoke Architectural Padel Court Vector Art */}
+          <div className="hidden lg:col-span-5 lg:flex lg:justify-end">
+            <PadelCourtHeroArt className="h-auto w-full max-w-[360px]" />
+          </div>
         </div>
 
+        {/* Interactive Collapsible Race-To Breakdown Drawer */}
+        <AnimatePresence initial={false}>
+          {isRulesOpen ? (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              className="overflow-hidden"
+            >
+              <div className="mt-3 rounded-md border border-white/15 bg-court-navy-elevated p-3.5">
+                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-xs font-bold tracking-wide text-white">
+                    {copy.header.rulesPopoverTitle}
+                  </h2>
+                  <span className="text-xs font-medium text-optic-lime">
+                    {rulesConfig.golden_point
+                      ? copy.header.goldenPointActiveNote
+                      : copy.header.goldenPointInactiveNote}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+                  {stageRules.map((rule) => (
+                    <div
+                      key={rule.label}
+                      className="rounded border border-white/10 bg-court-navy px-2.5 py-2"
+                    >
+                      <div className="truncate text-[11px] font-medium text-slate-300">
+                        {rule.label}
+                      </div>
+                      <div className="mt-0.5 text-xs font-bold text-white">
+                        {copy.knockout.raceToPrefix}{' '}
+                        <span className="font-scoreboard text-sm text-optic-lime">
+                          {rule.raceTo}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
+
+        {/* Active / Next Session Broadcast Banner */}
         {activeRundown ? (
           <section
             aria-label={
@@ -129,38 +269,53 @@ export function EventHeader() {
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span
-                    className={`text-xs font-bold ${
+                    className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
                       activeRundown.mode === 'ongoing' ? 'text-optic-lime' : 'text-slate-300'
                     }`}
                   >
+                    {activeRundown.mode === 'ongoing' ? (
+                      <span className="relative flex h-2 w-2">
+                        <span
+                          aria-hidden="true"
+                          className="animate-live-radar absolute inline-flex h-full w-full rounded-full bg-optic-lime"
+                        />
+                        <span
+                          aria-hidden="true"
+                          className="relative inline-flex h-2 w-2 rounded-full bg-optic-lime"
+                        />
+                      </span>
+                    ) : null}
                     {activeRundown.mode === 'ongoing'
                       ? copy.header.activeSessionPrefix
                       : copy.header.nextSessionPrefix}
                   </span>
-                  <span className="font-scoreboard text-xs font-medium text-slate-200">
-                    {formatTimeWindowWib(
-                      activeRundown.item.start_time,
-                      activeRundown.item.end_time,
-                      copy.common.wib,
-                    )}
+
+                  <span className="text-xs font-semibold text-slate-200">
+                    <span className="font-scoreboard-inline">
+                      {formatTimeWindowWib(
+                        activeRundown.item.start_time,
+                        activeRundown.item.end_time,
+                        copy.common.wib,
+                      )}
+                    </span>
                   </span>
                 </div>
-                <p className="text-sm font-bold text-white sm:text-base">
+                <p className="font-heading text-base font-bold leading-snug text-white">
                   {activeRundown.item.title}
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-300 sm:shrink-0 sm:text-right">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-200 sm:shrink-0 sm:text-right">
                 {activeRundown.item.area_court ? (
-                  <span>
-                    <span className="font-semibold text-white">{copy.rundown.columns.area}:</span>{' '}
-                    {activeRundown.item.area_court}
+                  <span className="inline-flex items-center gap-1.5">
+                    <MapPin aria-hidden="true" className="h-3.5 w-3.5 text-slate-400" />
+                    <span className="font-medium text-white">{activeRundown.item.area_court}</span>
                   </span>
                 ) : null}
                 {activeRundown.item.pic ? (
-                  <span>
-                    <span className="font-semibold text-white">{copy.rundown.columns.pic}:</span>{' '}
-                    {activeRundown.item.pic}
+                  <span className="inline-flex items-center gap-1.5">
+                    <User aria-hidden="true" className="h-3.5 w-3.5 text-slate-400" />
+                    <span>{activeRundown.item.pic}</span>
                   </span>
                 ) : null}
               </div>

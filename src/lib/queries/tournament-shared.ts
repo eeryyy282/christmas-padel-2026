@@ -47,7 +47,9 @@ export async function loadTournamentRelations(
       .from('rundown_items')
       .select(RUNDOWN_COLUMNS)
       .eq('tournament_id', tournament.id)
-      .order('sort_order', { ascending: true }),
+      .order('start_time', { ascending: true })
+      .order('end_time', { ascending: true })
+      .order('id', { ascending: true }),
     supabase
       .from('pools')
       .select(POOL_COLUMNS)

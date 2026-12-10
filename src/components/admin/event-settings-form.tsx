@@ -1,9 +1,17 @@
 'use client';
 
+import { AlertCircle, Eye, Loader2, Save } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useId, useState, useTransition, type FormEvent } from 'react';
+import { useId, useMemo, useState, useTransition, type FormEvent } from 'react';
+import { DatePicker } from '@/components/ui/date-picker';
+import { TimePicker } from '@/components/ui/time-picker';
 import { id as copy } from '@/i18n/id';
 import { updateTournamentSettingsAction } from '@/lib/actions/tournament';
+import {
+  computeDurationMinutes,
+  formatWibTimeRangeLabel,
+  parseWibTimeRangeLabel,
+} from '@/lib/date-time-helpers';
 import { parseRulesConfig } from '@/lib/public-helpers';
 import type { TournamentRow } from '@/lib/supabase/types';
 
@@ -11,17 +19,22 @@ interface EventSettingsFormProps {
   tournament: TournamentRow;
 }
 
+const UNIFORM_INPUT_CLASS =
+  'h-11 w-full rounded border border-border bg-surface-elevated px-3 text-sm text-ink transition-colors duration-150 ease-out hover:border-court-navy/45 focus-visible:border-court-blue focus-visible:outline-2 focus-visible:outline-court-blue';
+
 export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const baseId = useId();
 
   const initialRules = parseRulesConfig(tournament.rules_config);
+  const initialParsedRange = parseWibTimeRangeLabel(tournament.time_range_label);
 
   const [title, setTitle] = useState(tournament.title);
   const [venue, setVenue] = useState(tournament.venue);
   const [eventDate, setEventDate] = useState(tournament.event_date);
-  const [timeRangeLabel, setTimeRangeLabel] = useState(tournament.time_range_label);
+  const [rangeStart, setRangeStart] = useState(initialParsedRange?.startTime ?? '12:00');
+  const [rangeEnd, setRangeEnd] = useState(initialParsedRange?.endTime ?? '20:20');
   const [formatLabel, setFormatLabel] = useState(tournament.format_label);
   const [courtCount, setCourtCount] = useState(String(tournament.court_count));
 
@@ -40,10 +53,31 @@ export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
   );
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
+  const derivedTimeRangeLabel = useMemo(
+    () => formatWibTimeRangeLabel(rangeStart, rangeEnd, copy.common.wib),
+    [rangeEnd, rangeStart],
+  );
+
+  const rangeDurationMinutes = useMemo(
+    () => computeDurationMinutes(rangeStart, rangeEnd),
+    [rangeEnd, rangeStart],
+  );
+  const isTimeRangeValid = rangeDurationMinutes !== null && rangeDurationMinutes > 0;
+
   const clearFieldError = (key: string) => {
     if (fieldErrors[key]) {
       setFieldErrors((prev) => ({ ...prev, [key]: '' }));
     }
+  };
+
+  const handleRangeStartChange = (nextStart: string) => {
+    setRangeStart(nextStart);
+    clearFieldError('time_range_label');
+  };
+
+  const handleRangeEndChange = (nextEnd: string) => {
+    setRangeEnd(nextEnd);
+    clearFieldError('time_range_label');
   };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -51,12 +85,18 @@ export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
     setFeedback(null);
     setFieldErrors({});
 
+    if (!isTimeRangeValid) {
+      setFieldErrors({ time_range_label: copy.validation.endMustBeAfterStart });
+      setFeedback({ type: 'error', message: copy.validation.endMustBeAfterStart });
+      return;
+    }
+
     const payload = {
       id: tournament.id,
       title,
       venue,
       event_date: eventDate,
-      time_range_label: timeRangeLabel,
+      time_range_label: derivedTimeRangeLabel,
       format_label: formatLabel,
       court_count: Number(courtCount),
       rules_config: {
@@ -151,9 +191,9 @@ export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
         aria-labelledby={`${baseId}-heading`}
         className="space-y-6"
       >
-        {/* Main Tournament Metadata Card */}
-        <div className="overflow-hidden rounded-md border border-border bg-surface-elevated">
-          <div className="bg-court-navy px-4 py-3 text-xs font-bold tracking-tight text-white">
+        {/* Main Tournament Metadata Card (overflow-visible so DatePicker/TimePicker popovers layer cleanly) */}
+        <div className="rounded-md border border-border bg-surface-elevated">
+          <div className="rounded-t-md bg-court-navy px-4 py-3 text-xs font-bold tracking-tight text-white">
             {copy.admin.settings.metadataSection}
           </div>
 
@@ -174,7 +214,7 @@ export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
                 }}
                 aria-invalid={Boolean(fieldErrors.title)}
                 aria-describedby={fieldErrors.title ? `${baseId}-title-err` : undefined}
-                className="min-h-[44px] w-full rounded border border-border bg-surface-elevated px-3 py-2 text-base text-ink focus-visible:border-court-blue focus-visible:outline-2 focus-visible:outline-court-blue sm:text-sm"
+                className={UNIFORM_INPUT_CLASS}
               />
               {fieldErrors.title ? (
                 <p id={`${baseId}-title-err`} className="text-xs font-medium text-danger">
@@ -199,7 +239,7 @@ export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
                 }}
                 aria-invalid={Boolean(fieldErrors.venue)}
                 aria-describedby={fieldErrors.venue ? `${baseId}-venue-err` : undefined}
-                className="min-h-[44px] w-full rounded border border-border bg-surface-elevated px-3 py-2 text-base text-ink focus-visible:border-court-blue focus-visible:outline-2 focus-visible:outline-court-blue sm:text-sm"
+                className={UNIFORM_INPUT_CLASS}
               />
               {fieldErrors.venue ? (
                 <p id={`${baseId}-venue-err`} className="text-xs font-medium text-danger">
@@ -212,19 +252,16 @@ export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
               <label htmlFor={`${baseId}-date`} className="block text-xs font-semibold text-ink">
                 {copy.admin.settings.dateLabel}
               </label>
-              <input
+              <DatePicker
                 id={`${baseId}-date`}
                 name="event_date"
-                type="date"
-                required
                 value={eventDate}
-                onChange={(e) => {
-                  setEventDate(e.target.value);
+                onChange={(nextDate) => {
+                  setEventDate(nextDate);
                   clearFieldError('event_date');
                 }}
-                aria-invalid={Boolean(fieldErrors.event_date)}
-                aria-describedby={fieldErrors.event_date ? `${baseId}-date-err` : undefined}
-                className="font-scoreboard min-h-[44px] w-full rounded border border-border bg-surface-elevated px-3 py-2 text-base text-ink focus-visible:border-court-blue focus-visible:outline-2 focus-visible:outline-court-blue sm:text-sm"
+                ariaInvalid={Boolean(fieldErrors.event_date)}
+                ariaDescribedBy={fieldErrors.event_date ? `${baseId}-date-err` : undefined}
               />
               {fieldErrors.event_date ? (
                 <p id={`${baseId}-date-err`} className="text-xs font-medium text-danger">
@@ -233,32 +270,105 @@ export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
               ) : null}
             </div>
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor={`${baseId}-time-range`}
-                className="block text-xs font-semibold text-ink"
-              >
+            {/* Paired WIB TimePickers + Automatic Non-Editable Live Preview Pill */}
+            <div className="space-y-1.5 sm:col-span-2">
+              <span className="block text-xs font-semibold text-ink">
                 {copy.admin.settings.timeRangeLabel}
-              </label>
-              <input
-                id={`${baseId}-time-range`}
-                name="time_range_label"
-                type="text"
-                required
-                value={timeRangeLabel}
-                onChange={(e) => {
-                  setTimeRangeLabel(e.target.value);
-                  clearFieldError('time_range_label');
-                }}
-                aria-invalid={Boolean(fieldErrors.time_range_label)}
-                aria-describedby={
-                  fieldErrors.time_range_label ? `${baseId}-time-range-err` : undefined
-                }
-                className="font-scoreboard min-h-[44px] w-full rounded border border-border bg-surface-elevated px-3 py-2 text-base text-ink focus-visible:border-court-blue focus-visible:outline-2 focus-visible:outline-court-blue sm:text-sm"
-              />
+              </span>
+              <input type="hidden" name="time_range_label" value={derivedTimeRangeLabel} />
+
+              <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-3">
+                <div className="space-y-1">
+                  <label
+                    htmlFor={`${baseId}-range-start`}
+                    className="block text-[11px] font-medium text-ink-muted"
+                  >
+                    {copy.pickers.startTimeShort}
+                  </label>
+                  <TimePicker
+                    id={`${baseId}-range-start`}
+                    name="time_range_start_helper"
+                    value={rangeStart}
+                    onChange={handleRangeStartChange}
+                    ariaInvalid={!isTimeRangeValid || Boolean(fieldErrors.time_range_label)}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label
+                    htmlFor={`${baseId}-range-end`}
+                    className="block text-[11px] font-medium text-ink-muted"
+                  >
+                    {copy.pickers.endTimeShort}
+                  </label>
+                  <TimePicker
+                    id={`${baseId}-range-end`}
+                    name="time_range_end_helper"
+                    value={rangeEnd}
+                    onChange={handleRangeEndChange}
+                    ariaInvalid={!isTimeRangeValid || Boolean(fieldErrors.time_range_label)}
+                  />
+                </div>
+
+                {/* Sleek Non-Editable Live Public Label Preview Pill */}
+                <div className="space-y-1">
+                  <span className="block text-[11px] font-medium text-ink-muted">
+                    {copy.admin.settings.timeRangePreviewPrefix}
+                  </span>
+                  {isTimeRangeValid ? (
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className="flex h-11 items-center justify-between gap-2 rounded border border-court-navy bg-court-navy px-3.5 text-white"
+                    >
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-300">
+                        <Eye aria-hidden="true" className="h-3.5 w-3.5 text-optic-lime" />
+                        <span>{copy.admin.settings.timeRangePreviewPrefix}:</span>
+                      </span>
+                      <span className="font-scoreboard text-xs font-bold text-optic-lime">
+                        {derivedTimeRangeLabel}
+                      </span>
+                    </div>
+                  ) : (
+                    <div
+                      role="alert"
+                      className="flex h-11 items-center gap-2 rounded border border-red-200 bg-red-50 px-3 text-xs font-semibold text-danger"
+                    >
+                      <AlertCircle aria-hidden="true" className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{copy.validation.endMustBeAfterStart}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
               {fieldErrors.time_range_label ? (
                 <p id={`${baseId}-time-range-err`} className="text-xs font-medium text-danger">
                   {fieldErrors.time_range_label}
+                </p>
+              ) : null}
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor={`${baseId}-format`} className="block text-xs font-semibold text-ink">
+                {copy.admin.settings.formatLabel}
+              </label>
+              <input
+                id={`${baseId}-format`}
+                name="format_label"
+                type="text"
+                required
+                value={formatLabel}
+                onChange={(e) => {
+                  setFormatLabel(e.target.value);
+                  clearFieldError('format_label');
+                }}
+                aria-invalid={Boolean(fieldErrors.format_label)}
+                aria-describedby={fieldErrors.format_label ? `${baseId}-format-err` : undefined}
+                className={UNIFORM_INPUT_CLASS}
+              />
+              {fieldErrors.format_label ? (
+                <p id={`${baseId}-format-err`} className="text-xs font-medium text-danger">
+                  {fieldErrors.format_label}
                 </p>
               ) : null}
             </div>
@@ -282,36 +392,11 @@ export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
                 }}
                 aria-invalid={Boolean(fieldErrors.court_count)}
                 aria-describedby={fieldErrors.court_count ? `${baseId}-courts-err` : undefined}
-                className="font-scoreboard min-h-[44px] w-full rounded border border-border bg-surface-elevated px-3 py-2 text-base text-ink focus-visible:border-court-blue focus-visible:outline-2 focus-visible:outline-court-blue sm:text-sm"
+                className={`font-scoreboard ${UNIFORM_INPUT_CLASS}`}
               />
               {fieldErrors.court_count ? (
                 <p id={`${baseId}-courts-err`} className="text-xs font-medium text-danger">
                   {fieldErrors.court_count}
-                </p>
-              ) : null}
-            </div>
-
-            <div className="space-y-1.5 sm:col-span-2">
-              <label htmlFor={`${baseId}-format`} className="block text-xs font-semibold text-ink">
-                {copy.admin.settings.formatLabel}
-              </label>
-              <input
-                id={`${baseId}-format`}
-                name="format_label"
-                type="text"
-                required
-                value={formatLabel}
-                onChange={(e) => {
-                  setFormatLabel(e.target.value);
-                  clearFieldError('format_label');
-                }}
-                aria-invalid={Boolean(fieldErrors.format_label)}
-                aria-describedby={fieldErrors.format_label ? `${baseId}-format-err` : undefined}
-                className="min-h-[44px] w-full rounded border border-border bg-surface-elevated px-3 py-2 text-base text-ink focus-visible:border-court-blue focus-visible:outline-2 focus-visible:outline-court-blue sm:text-sm"
-              />
-              {fieldErrors.format_label ? (
-                <p id={`${baseId}-format-err`} className="text-xs font-medium text-danger">
-                  {fieldErrors.format_label}
                 </p>
               ) : null}
             </div>
@@ -349,7 +434,7 @@ export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
                       }}
                       aria-invalid={Boolean(errorMsg)}
                       aria-describedby={errorMsg ? `${inputId}-err` : undefined}
-                      className="font-scoreboard min-h-[44px] w-full rounded border border-border bg-surface-elevated px-3 py-2 text-base text-ink focus-visible:border-court-blue focus-visible:outline-2 focus-visible:outline-court-blue sm:text-sm"
+                      className={`font-scoreboard ${UNIFORM_INPUT_CLASS}`}
                     />
                     {errorMsg ? (
                       <p id={`${inputId}-err`} className="text-xs font-medium text-danger">
@@ -384,9 +469,19 @@ export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
           <button
             type="submit"
             disabled={isPending}
-            className="inline-flex min-h-[44px] items-center justify-center rounded bg-court-navy px-5 py-2.5 text-sm font-bold text-white transition-colors duration-150 ease-out hover:bg-court-navy-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-court-blue disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex h-11 items-center justify-center gap-2 rounded bg-court-navy px-5 text-sm font-bold text-white transition-colors duration-150 ease-out hover:bg-court-navy-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-court-blue disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {isPending ? copy.admin.settings.savingButton : copy.admin.settings.saveButton}
+            {isPending ? (
+              <>
+                <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+                <span>{copy.admin.settings.savingButton}</span>
+              </>
+            ) : (
+              <>
+                <Save aria-hidden="true" className="h-4 w-4" />
+                <span>{copy.admin.settings.saveButton}</span>
+              </>
+            )}
           </button>
         </div>
       </form>

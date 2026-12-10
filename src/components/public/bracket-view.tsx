@@ -1,5 +1,7 @@
 'use client';
 
+import { motion } from 'framer-motion';
+import { GitBranch } from 'lucide-react';
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { id as copy } from '@/i18n/id';
 import {
@@ -39,9 +41,18 @@ interface FullBracketCanvasProps {
   playoffResult: PlayoffBestTwoResult;
   podium: PodiumState;
   teamsById: ReadonlyMap<string, TeamRow>;
+  hoveredTeamId: string | null;
+  onHoverTeam: (teamId: string | null) => void;
 }
 
-function FullBracketCanvas({ stages, playoffResult, podium, teamsById }: FullBracketCanvasProps) {
+function FullBracketCanvas({
+  stages,
+  playoffResult,
+  podium,
+  teamsById,
+  hoveredTeamId,
+  onHoverTeam,
+}: FullBracketCanvasProps) {
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const anchorsRef = useRef<Map<BracketAnchorKey, HTMLElement>>(new Map());
   const [overlay, setOverlay] = useState<ConnectorOverlayState>({
@@ -185,7 +196,12 @@ function FullBracketCanvas({ stages, playoffResult, podium, teamsById }: FullBra
                 ref={registerAnchor(match.matchCode)}
                 data-match-code={match.matchCode}
               >
-                <BracketMatchCard match={match} teamsById={teamsById} />
+                <BracketMatchCard
+                  match={match}
+                  teamsById={teamsById}
+                  hoveredTeamId={hoveredTeamId}
+                  onHoverTeam={onHoverTeam}
+                />
               </div>
             ))}
           </div>
@@ -214,19 +230,39 @@ function FullBracketCanvas({ stages, playoffResult, podium, teamsById }: FullBra
             <div className="flex w-64 flex-col justify-between gap-8">
               <div className="flex flex-col gap-4">
                 <div ref={registerAnchor('QF-1')} data-match-code="QF-1">
-                  <BracketMatchCard match={stages.qf[0]} teamsById={teamsById} />
+                  <BracketMatchCard
+                    match={stages.qf[0]}
+                    teamsById={teamsById}
+                    hoveredTeamId={hoveredTeamId}
+                    onHoverTeam={onHoverTeam}
+                  />
                 </div>
                 <div ref={registerAnchor('QF-2')} data-match-code="QF-2">
-                  <BracketMatchCard match={stages.qf[1]} teamsById={teamsById} />
+                  <BracketMatchCard
+                    match={stages.qf[1]}
+                    teamsById={teamsById}
+                    hoveredTeamId={hoveredTeamId}
+                    onHoverTeam={onHoverTeam}
+                  />
                 </div>
               </div>
 
               <div className="flex flex-col gap-4">
                 <div ref={registerAnchor('QF-3')} data-match-code="QF-3">
-                  <BracketMatchCard match={stages.qf[2]} teamsById={teamsById} />
+                  <BracketMatchCard
+                    match={stages.qf[2]}
+                    teamsById={teamsById}
+                    hoveredTeamId={hoveredTeamId}
+                    onHoverTeam={onHoverTeam}
+                  />
                 </div>
                 <div ref={registerAnchor('QF-4')} data-match-code="QF-4">
-                  <BracketMatchCard match={stages.qf[3]} teamsById={teamsById} />
+                  <BracketMatchCard
+                    match={stages.qf[3]}
+                    teamsById={teamsById}
+                    hoveredTeamId={hoveredTeamId}
+                    onHoverTeam={onHoverTeam}
+                  />
                 </div>
               </div>
             </div>
@@ -234,17 +270,33 @@ function FullBracketCanvas({ stages, playoffResult, podium, teamsById }: FullBra
             {/* Column 3: Semi Finals */}
             <div className="flex w-64 flex-col justify-around gap-8">
               <div ref={registerAnchor('SF-1')} data-match-code="SF-1">
-                <BracketMatchCard match={stages.sf[0]} teamsById={teamsById} />
+                <BracketMatchCard
+                  match={stages.sf[0]}
+                  teamsById={teamsById}
+                  hoveredTeamId={hoveredTeamId}
+                  onHoverTeam={onHoverTeam}
+                />
               </div>
               <div ref={registerAnchor('SF-2')} data-match-code="SF-2">
-                <BracketMatchCard match={stages.sf[1]} teamsById={teamsById} />
+                <BracketMatchCard
+                  match={stages.sf[1]}
+                  teamsById={teamsById}
+                  hoveredTeamId={hoveredTeamId}
+                  onHoverTeam={onHoverTeam}
+                />
               </div>
             </div>
 
             {/* Column 4: Grand Final centered along true SF-1/SF-2 midpoint axis */}
             <div className="flex w-64 flex-col justify-center">
               <div ref={registerAnchor('FINAL')} data-match-code="FINAL">
-                <BracketMatchCard match={stages.final} teamsById={teamsById} highlight />
+                <BracketMatchCard
+                  match={stages.final}
+                  teamsById={teamsById}
+                  highlight
+                  hoveredTeamId={hoveredTeamId}
+                  onHoverTeam={onHoverTeam}
+                />
               </div>
             </div>
           </div>
@@ -256,7 +308,12 @@ function FullBracketCanvas({ stages, playoffResult, podium, teamsById }: FullBra
                 {copy.knockout.stageTitles.thirdPlace}
               </h3>
               <div ref={registerAnchor('3RD')} data-match-code="3RD">
-                <BracketMatchCard match={stages.thirdPlace} teamsById={teamsById} />
+                <BracketMatchCard
+                  match={stages.thirdPlace}
+                  teamsById={teamsById}
+                  hoveredTeamId={hoveredTeamId}
+                  onHoverTeam={onHoverTeam}
+                />
               </div>
             </div>
           </div>
@@ -280,6 +337,7 @@ export function BracketView() {
   const { bracketState, playoffResult, snapshot } = useTournament();
   const [mobileStage, setMobileStage] = useState<BracketMobileStageKey>('playoff');
   const [showFullOnMobile, setShowFullOnMobile] = useState(false);
+  const [hoveredTeamId, setHoveredTeamId] = useState<string | null>(null);
   const headingId = useId();
 
   const teamsById = useMemo(() => buildTeamsByIdMap(snapshot.teams), [snapshot.teams]);
@@ -288,9 +346,15 @@ export function BracketView() {
   return (
     <section aria-labelledby={headingId} className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id={headingId} className="text-lg font-bold tracking-tight text-ink">
-          {copy.knockout.title}
-        </h2>
+        <div>
+          <h2 id={headingId} className="text-lg font-bold tracking-tight text-ink">
+            {copy.knockout.title}
+          </h2>
+          <p className="mt-0.5 hidden items-center gap-1.5 text-xs text-ink-muted lg:inline-flex">
+            <GitBranch aria-hidden="true" className="h-3.5 w-3.5 text-court-blue" />
+            <span>{copy.knockout.teamHoverHint}</span>
+          </p>
+        </div>
 
         <button
           type="button"
@@ -309,6 +373,8 @@ export function BracketView() {
             playoffResult={playoffResult}
             podium={bracketState.podium}
             teamsById={teamsById}
+            hoveredTeamId={hoveredTeamId}
+            onHoverTeam={setHoveredTeamId}
           />
         ) : (
           <div className="space-y-4">
@@ -325,13 +391,20 @@ export function BracketView() {
                     type="button"
                     aria-pressed={isSelected}
                     onClick={() => setMobileStage(stage.key)}
-                    className={`min-h-[44px] rounded px-3 py-2 text-xs font-semibold transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-court-blue ${
+                    className={`relative min-h-[44px] rounded px-3 py-2 text-xs font-semibold transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-court-blue ${
                       isSelected
-                        ? 'bg-court-navy text-white'
+                        ? 'text-white'
                         : 'bg-surface-elevated text-ink-muted hover:text-ink'
                     }`}
                   >
-                    {stage.label}
+                    {isSelected ? (
+                      <motion.span
+                        layoutId="mobile-bracket-stage-pill"
+                        transition={{ type: 'spring', stiffness: 520, damping: 38 }}
+                        className="absolute inset-0 rounded bg-court-navy"
+                      />
+                    ) : null}
+                    <span className="relative z-10">{stage.label}</span>
                   </button>
                 );
               })}
@@ -344,7 +417,13 @@ export function BracketView() {
                     {copy.knockout.stageTitles.playoff}
                   </h3>
                   {stages.playoff.map((match) => (
-                    <BracketMatchCard key={match.matchCode} match={match} teamsById={teamsById} />
+                    <BracketMatchCard
+                      key={match.matchCode}
+                      match={match}
+                      teamsById={teamsById}
+                      hoveredTeamId={hoveredTeamId}
+                      onHoverTeam={setHoveredTeamId}
+                    />
                   ))}
                 </div>
                 <PlayoffSummaryCard playoffResult={playoffResult} teamsById={teamsById} />
@@ -358,7 +437,13 @@ export function BracketView() {
                 </h3>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {stages.qf.map((match) => (
-                    <BracketMatchCard key={match.matchCode} match={match} teamsById={teamsById} />
+                    <BracketMatchCard
+                      key={match.matchCode}
+                      match={match}
+                      teamsById={teamsById}
+                      hoveredTeamId={hoveredTeamId}
+                      onHoverTeam={setHoveredTeamId}
+                    />
                   ))}
                 </div>
               </div>
@@ -371,7 +456,13 @@ export function BracketView() {
                 </h3>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {stages.sf.map((match) => (
-                    <BracketMatchCard key={match.matchCode} match={match} teamsById={teamsById} />
+                    <BracketMatchCard
+                      key={match.matchCode}
+                      match={match}
+                      teamsById={teamsById}
+                      hoveredTeamId={hoveredTeamId}
+                      onHoverTeam={setHoveredTeamId}
+                    />
                   ))}
                 </div>
               </div>
@@ -384,13 +475,24 @@ export function BracketView() {
                     <h3 className="text-xs font-bold tracking-tight text-ink-muted">
                       {copy.knockout.stageTitles.final}
                     </h3>
-                    <BracketMatchCard match={stages.final} teamsById={teamsById} highlight />
+                    <BracketMatchCard
+                      match={stages.final}
+                      teamsById={teamsById}
+                      highlight
+                      hoveredTeamId={hoveredTeamId}
+                      onHoverTeam={setHoveredTeamId}
+                    />
                   </div>
                   <div className="space-y-2">
                     <h3 className="text-xs font-bold tracking-tight text-ink-muted">
                       {copy.knockout.stageTitles.thirdPlace}
                     </h3>
-                    <BracketMatchCard match={stages.thirdPlace} teamsById={teamsById} />
+                    <BracketMatchCard
+                      match={stages.thirdPlace}
+                      teamsById={teamsById}
+                      hoveredTeamId={hoveredTeamId}
+                      onHoverTeam={setHoveredTeamId}
+                    />
                   </div>
                 </div>
 
@@ -413,6 +515,8 @@ export function BracketView() {
           playoffResult={playoffResult}
           podium={bracketState.podium}
           teamsById={teamsById}
+          hoveredTeamId={hoveredTeamId}
+          onHoverTeam={setHoveredTeamId}
         />
       </div>
     </section>
