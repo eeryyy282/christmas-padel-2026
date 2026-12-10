@@ -1,0 +1,252 @@
+export const id = {
+  meta: {
+    siteName: 'Padel Reserve Tournament Hub',
+    title: 'Mini Turnamen Padel — Padel Reserve',
+    titleTemplate: '%s | Padel Reserve Tournament Hub',
+    description:
+      'Portal informasi langsung Mini Turnamen Padel di Padel Reserve: jadwal pertandingan, klasemen pool, dan bagan babak gugur secara real-time.',
+    ogTitle: 'Mini Turnamen Padel — Padel Reserve',
+    ogDescription:
+      'Pantau jadwal sesi, klasemen pool A–F, dan bagan knockout Mini Turnamen Padel di Padel Reserve secara langsung.',
+    locale: 'id_ID',
+  },
+
+  common: {
+    loading: 'Memuat data turnamen...',
+    syncing: 'Sinkronisasi',
+    live: 'Live',
+    offline: 'Terputus',
+    save: 'Simpan',
+    cancel: 'Batal',
+    confirm: 'Konfirmasi',
+    delete: 'Hapus',
+    edit: 'Ubah',
+    add: 'Tambah',
+    close: 'Tutup',
+    back: 'Kembali',
+    reset: 'Reset',
+    search: 'Cari',
+    empty: 'Belum ada data.',
+    notes: 'Catatan',
+    optional: 'Opsional',
+    required: 'Wajib diisi',
+    wib: 'WIB',
+    court: 'Lapangan',
+    minutesShort: 'menit',
+    vs: 'vs',
+    tbd: 'Menunggu Hasil',
+  },
+
+  foundation: {
+    statusLabel: 'Fondasi Aplikasi Siap',
+    subtitle: 'Portal publik dan panel admin akan tersedia pada tahap berikutnya.',
+  },
+
+  header: {
+    activeSessionPrefix: 'Sedang Berlangsung',
+    courtsLabel: 'Lapangan',
+    formatLabel: 'Format',
+    rulesLabel: 'Aturan Race-To',
+    goldenPointLabel: 'Golden Point Aktif',
+    adminLink: 'Panel Admin',
+  },
+
+  tabs: {
+    rundown: 'Jadwal',
+    pools: 'Pool & Grup',
+    knockout: 'Knockout',
+  },
+
+  rundown: {
+    title: 'Jadwal Pertandingan',
+    empty: 'Belum ada sesi jadwal yang ditambahkan.',
+    columns: {
+      time: 'Waktu (WIB)',
+      duration: 'Durasi',
+      session: 'Agenda & Keterangan',
+      area: 'Lapangan / Area',
+      pic: 'PIC',
+      status: 'Status',
+    },
+    status: {
+      pending: 'Pending',
+      ongoing: 'Berlangsung',
+      completed: 'Selesai',
+      delayed: 'Tertunda',
+    },
+  },
+
+  pools: {
+    title: 'Pool & Klasemen',
+    empty: 'Belum ada pool yang terdaftar.',
+    columns: {
+      rank: '#',
+      pair: 'Pasangan',
+      wins: 'W',
+      losses: 'L',
+      gameDiff: 'GD',
+      gamesWon: 'GW',
+      gamesLost: 'GL',
+    },
+    badges: {
+      groupWinner: 'Juara Grup',
+      playoffRunnerUp: 'Play-Off RU',
+      manualOverride: 'Penyesuaian Manual',
+    },
+    actions: {
+      viewMatches: 'Lihat Pertandingan',
+      hideMatches: 'Tutup Pertandingan',
+    },
+    matchesEmpty: 'Belum ada jadwal pertandingan pada pool ini.',
+  },
+
+  knockout: {
+    title: 'Bagan Knockout',
+    viewFullBracket: 'Lihat Bagan Penuh',
+    viewByStage: 'Tampilan Per Babak',
+    stages: {
+      playoff: 'Play-Off',
+      qf: '8 Besar',
+      sf: 'Semi Final',
+      finalAndPodium: 'Final & Juara',
+    },
+    stageTitles: {
+      playoff: 'Play-Off Runner-Up',
+      bestTwoSummary: '2 Tiket Terbaik Play-Off',
+      qf: 'Quarter Final (8 Besar)',
+      sf: 'Semi Final (4 Besar)',
+      thirdPlace: 'Perebutan Juara 3',
+      final: 'Grand Final',
+      podium: 'Podium Juara',
+    },
+    bestTwoCriteria:
+      'Urutan peringkat: (1) Selisih skor Play-Off, (2) Jumlah game menang Play-Off, (3) Statistik fase grup (W, GD, GW).',
+    ticketLabels: {
+      ticketOne: 'Tiket #1 → QF 1',
+      ticketTwo: 'Tiket #2 → QF 4',
+    },
+    podium: {
+      first: 'Juara 1',
+      second: 'Juara 2',
+      third: 'Juara 3',
+    },
+    matchStatus: {
+      scheduled: 'Terjadwal',
+      ongoing: 'Berlangsung',
+      completed: 'Selesai',
+      walkover: 'Walkover (WO)',
+    },
+    overrideBadge: 'Keputusan Wasit Utama',
+  },
+
+  admin: {
+    title: 'Panel Admin Turnamen',
+    login: {
+      heading: 'Masuk Panel Admin',
+      subheading: 'Gunakan akun admin terdaftar untuk mengelola skor dan jadwal turnamen.',
+      emailLabel: 'Email Admin',
+      passwordLabel: 'Kata Sandi',
+      submit: 'Masuk',
+      submitting: 'Memverifikasi...',
+      logout: 'Keluar',
+      unauthorized: 'Sesi tidak valid atau akun tidak memiliki akses admin.',
+    },
+    nav: {
+      overview: 'Pengaturan Event',
+      rundown: 'Kelola Jadwal',
+      poolsAndMatches: 'Pool & Match',
+      knockout: 'Bagan Knockout',
+      publicPortal: 'Lihat Portal Publik',
+    },
+    settings: {
+      heading: 'Pengaturan Turnamen',
+      titleLabel: 'Nama Turnamen',
+      venueLabel: 'Lokasi / Venue',
+      dateLabel: 'Tanggal Pelaksanaan',
+      timeRangeLabel: 'Rentang Waktu (WIB)',
+      formatLabel: 'Format Turnamen',
+      courtCountLabel: 'Jumlah Lapangan',
+      rulesHeading: 'Konfigurasi Race-To',
+      groupRaceTo: 'Fase Grup',
+      playoffRaceTo: 'Play-Off Runner-Up',
+      qfRaceTo: 'Quarter Final',
+      sfRaceTo: 'Semi Final',
+      thirdPlaceRaceTo: 'Perebutan Juara 3',
+      finalRaceTo: 'Grand Final',
+      goldenPoint: 'Gunakan Golden Point',
+      saveButton: 'Simpan Pengaturan',
+    },
+    rundown: {
+      heading: 'Kelola Jadwal Sesi',
+      addButton: 'Tambah Sesi',
+      markOngoing: 'Tandai Sedang Berlangsung',
+      markCompleted: 'Tandai Selesai',
+      markDelayed: 'Tandai Tertunda',
+      markPending: 'Kembalikan ke Pending',
+      deleteConfirmTitle: 'Hapus Sesi Jadwal?',
+      deleteConfirmMessage: 'Sesi ini akan dihapus secara permanen dari jadwal publik. Lanjutkan?',
+    },
+    pools: {
+      heading: 'Kelola Pool, Tim & Skor Grup',
+      addPool: 'Tambah Pool',
+      addTeam: 'Tambah Pasangan',
+      generateFixtures: 'Buat 6 Jadwal Round-Robin',
+      manualOverrideHeading: 'Penyesuaian Klasemen Manual',
+      clearManualOverride: 'Hapus Override Manual',
+      deletePoolConfirmTitle: 'Hapus Pool?',
+      deletePoolConfirmMessage:
+        'Pool ini masih memiliki pertandingan selesai. Konfirmasi untuk menghapus beserta seluruh pertandingannya.',
+      deleteTeamConfirmTitle: 'Hapus Pasangan?',
+      deleteTeamConfirmMessage:
+        'Pasangan ini tercatat pada pertandingan selesai. Konfirmasi untuk mereset pertandingan terkait dan menghapus pasangan.',
+    },
+    matches: {
+      saveScore: 'Simpan Skor',
+      savingScore: 'Menyimpan Skor...',
+      scoreSaved: 'Skor berhasil disimpan.',
+      markWalkover: 'Tandai Walkover (WO)',
+      downstreamWarningTitle: 'Perubahan Mempengaruhi Babak Berikutnya',
+      downstreamWarningMessage:
+        'Pertandingan lanjutan di bagan sudah memiliki skor. Menyimpan perubahan ini akan mereset slot dan hasil babak lanjutan yang terdampak. Lanjutkan?',
+    },
+    knockout: {
+      heading: 'Kelola Bagan Knockout',
+      syncButton: 'Sinkronkan Lolos ke Knockout',
+      syncToBracket: 'Sinkronkan ke Bagan',
+      syncModePerformance: 'Berdasarkan Performa Terbaik',
+      syncModePoolOrder: 'Berdasarkan Urutan Pool (A–F)',
+      overrideSlotButton: 'Override Wasit Utama',
+      overrideReasonLabel: 'Alasan Override (Wajib)',
+    },
+  },
+
+  errors: {
+    generic: 'Terjadi kesalahan pada server. Silakan coba lagi.',
+    unauthorized: 'Akses ditolak. Silakan masuk sebagai admin terlebih dahulu.',
+    networkRollback: 'Koneksi gagal. Perubahan dikembalikan ke kondisi sebelumnya.',
+    notFound: 'Data yang diminta tidak ditemukan.',
+  },
+
+  validation: {
+    requiredText: 'Kolom ini wajib diisi.',
+    invalidUuid: 'ID referensi tidak valid.',
+    invalidSlug: 'Slug hanya boleh berisi huruf kecil, angka, dan tanda hubung.',
+    invalidDate: 'Format tanggal harus YYYY-MM-DD.',
+    invalidTime: 'Format waktu harus HH:mm (24 jam).',
+    endBeforeStart: 'Waktu selesai harus sama atau setelah waktu mulai.',
+    positiveInteger: 'Nilai harus berupa bilangan bulat lebih dari 0.',
+    nonNegativeInteger: 'Nilai harus berupa bilangan bulat minimal 0.',
+    slotRange: 'Nomor slot harus antara 1 sampai 4.',
+    poolCodeFormat: 'Kode pool harus berupa 1–4 karakter huruf kapital atau angka.',
+    teamNameRequired: 'Isi nama pasangan atau minimal salah satu nama pemain.',
+    invalidScore:
+      'Skor tidak valid. Pastikan kedua skor berupa angka non-negatif dan tidak seri pada babak gugur.',
+    knockoutTieNotAllowed: 'Skor pada babak gugur tidak boleh seri saat pertandingan selesai.',
+    completedRequiresScores: 'Pertandingan selesai harus memiliki skor untuk kedua pasangan.',
+    sameTeamNotAllowed: 'Pasangan A dan Pasangan B tidak boleh sama.',
+    overrideReasonRequired: 'Alasan override wajib diisi untuk pencatatan wasit utama.',
+    winnerMustBeParticipant: 'Pemenang harus merupakan salah satu pasangan dalam pertandingan ini.',
+  },
+} as const;
+
+export type I18nDictionary = typeof id;
