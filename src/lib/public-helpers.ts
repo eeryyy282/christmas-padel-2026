@@ -2,6 +2,7 @@ import type { Json, MatchRow, RulesConfig, RundownItemRow, TeamRow } from '@/lib
 import type { BracketState, ResolvedKnockoutMatch } from '@/lib/tournament-engine';
 
 export type PublicTabKey = 'rundown' | 'pools' | 'bracket';
+export type AdminTabKey = 'rundown' | 'pools' | 'knockout' | 'settings';
 export type RundownFilterKey = 'all' | 'ongoing' | 'pending' | 'completed';
 export type BracketMobileStageKey = 'playoff' | 'qf' | 'sf' | 'final';
 
@@ -70,6 +71,22 @@ export function parseTabParam(raw: string | string[] | null | undefined): Public
   const normalized = candidate?.trim().toLowerCase();
 
   if (normalized === 'pools' || normalized === 'bracket' || normalized === 'rundown') {
+    return normalized;
+  }
+
+  return 'rundown';
+}
+
+export function parseAdminTabParam(raw: string | string[] | null | undefined): AdminTabKey {
+  const candidate = Array.isArray(raw) ? raw[0] : raw;
+  const normalized = candidate?.trim().toLowerCase();
+
+  if (
+    normalized === 'rundown' ||
+    normalized === 'pools' ||
+    normalized === 'knockout' ||
+    normalized === 'settings'
+  ) {
     return normalized;
   }
 

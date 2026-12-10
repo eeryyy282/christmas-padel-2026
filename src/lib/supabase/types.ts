@@ -15,7 +15,10 @@ export type RulesConfig = {
   golden_point: boolean;
 };
 
-export interface Database {
+export type Database = {
+  __InternalSupabase: {
+    PostgrestVersion: '12';
+  };
   public: {
     Tables: {
       admin_profiles: {
@@ -359,7 +362,7 @@ export interface Database {
     };
     CompositeTypes: Record<string, never>;
   };
-}
+};
 
 export type AdminProfileRow = Database['public']['Tables']['admin_profiles']['Row'];
 export type TournamentRow = Database['public']['Tables']['tournaments']['Row'];

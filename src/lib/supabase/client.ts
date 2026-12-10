@@ -1,4 +1,5 @@
 import { createBrowserClient } from '@supabase/ssr';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 
 function getPublicSupabaseEnv(): { url: string; anonKey: string } {
@@ -14,7 +15,7 @@ function getPublicSupabaseEnv(): { url: string; anonKey: string } {
   return { url, anonKey };
 }
 
-export function createBrowserSupabaseClient() {
+export function createBrowserSupabaseClient(): SupabaseClient<Database> {
   const { url, anonKey } = getPublicSupabaseEnv();
-  return createBrowserClient<Database>(url, anonKey);
+  return createBrowserClient<Database>(url, anonKey) as unknown as SupabaseClient<Database>;
 }

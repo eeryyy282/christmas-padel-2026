@@ -23,7 +23,8 @@ export const upsertRundownItemSchema = z
     sort_order: z
       .number()
       .int(copy.validation.nonNegativeInteger)
-      .min(0, copy.validation.nonNegativeInteger),
+      .min(0, copy.validation.nonNegativeInteger)
+      .optional(),
     start_time: z.string().regex(TIME_24H_REGEX, copy.validation.invalidTime),
     end_time: z.string().regex(TIME_24H_REGEX, copy.validation.invalidTime),
     duration_minutes: z
@@ -54,7 +55,13 @@ export const upsertRundownItemSchema = z
 export const updateRundownStatusSchema = z.object({
   id: z.string().uuid(copy.validation.invalidUuid),
   status: rundownStatusSchema,
-  complete_previous_ongoing: z.boolean().default(false),
+  markOtherOngoingCompleted: z.boolean().optional(),
+  complete_previous_ongoing: z.boolean().optional(),
+});
+
+export const reorderRundownItemSchema = z.object({
+  id: z.string().uuid(copy.validation.invalidUuid),
+  direction: z.enum(['up', 'down']),
 });
 
 export const deleteRundownItemSchema = z.object({
@@ -64,4 +71,5 @@ export const deleteRundownItemSchema = z.object({
 export type RundownStatusInput = z.infer<typeof rundownStatusSchema>;
 export type UpsertRundownItemInput = z.infer<typeof upsertRundownItemSchema>;
 export type UpdateRundownStatusInput = z.infer<typeof updateRundownStatusSchema>;
+export type ReorderRundownItemInput = z.infer<typeof reorderRundownItemSchema>;
 export type DeleteRundownItemInput = z.infer<typeof deleteRundownItemSchema>;

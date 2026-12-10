@@ -11,6 +11,7 @@ import {
   formatTimeWindowWib,
   getPoolMatchesSummary,
   groupKnockoutMatchesByStage,
+  parseAdminTabParam,
   parseRulesConfig,
   parseTabParam,
   resolveMatchTeamDisplay,
@@ -48,6 +49,12 @@ describe('public view helpers', () => {
     expect(parseTabParam('invalid-tab')).toBe('rundown');
     expect(parseTabParam(undefined)).toBe('rundown');
     expect(parseTabParam(null)).toBe('rundown');
+
+    expect(parseAdminTabParam('rundown')).toBe('rundown');
+    expect(parseAdminTabParam('pools')).toBe('pools');
+    expect(parseAdminTabParam('KNOCKOUT')).toBe('knockout');
+    expect(parseAdminTabParam('settings')).toBe('settings');
+    expect(parseAdminTabParam('unknown')).toBe('rundown');
   });
 
   it('normalizes 24-hour WIB times and time windows', () => {

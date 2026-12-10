@@ -1,4 +1,5 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { NextResponse, type NextRequest } from 'next/server';
 import type { Database } from './types';
 
@@ -30,7 +31,7 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
         });
       },
     },
-  });
+  }) as unknown as SupabaseClient<Database>;
 
   const {
     data: { user },

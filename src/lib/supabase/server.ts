@@ -1,4 +1,5 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
 import type { AdminProfileRow, Database } from './types';
 
@@ -15,7 +16,7 @@ function getServerSupabaseEnv(): { url: string; anonKey: string } {
   return { url, anonKey };
 }
 
-export async function createServerSupabaseClient() {
+export async function createServerSupabaseClient(): Promise<SupabaseClient<Database>> {
   const cookieStore = await cookies();
   const { url, anonKey } = getServerSupabaseEnv();
 
@@ -34,7 +35,7 @@ export async function createServerSupabaseClient() {
         }
       },
     },
-  });
+  }) as unknown as SupabaseClient<Database>;
 }
 
 export interface AdminSessionContext {
@@ -43,7 +44,12 @@ export interface AdminSessionContext {
   profile: AdminProfileRow;
 }
 
-export async function requireAdminSession(): Promise<AdminSessionContext> {
+export type AdminAccessState =
+  | { status: 'unauthenticated' }
+  | { status: 'unauthorized'; email: string | null; userId: string }
+  | { status: 'authorized'; session: AdminSessionContext };
+
+export async function getAdminAccessState(): Promise<AdminAccessState> {
   const supabase = await createServerSupabaseClient();
   const {
     data: { user },
@@ -51,7 +57,7 @@ export async function requireAdminSession(): Promise<AdminSessionContext> {
   } = await supabase.auth.getUser();
 
   if (authError || !user) {
-    throw new Error('[ADMIN_AUTH_ERROR] Unauthenticated admin request.');
+    return { status: 'unauthenticated' };
   }
 
   const { data: profile, error: profileError } = await supabase
@@ -61,12 +67,33 @@ export async function requireAdminSession(): Promise<AdminSessionContext> {
     .maybeSingle();
 
   if (profileError || !profile) {
-    throw new Error('[ADMIN_AUTH_ERROR] Authenticated user is not registered in admin_profiles.');
+    return {
+      status: 'unauthorized',
+      email: user.email ?? null,
+      userId: user.id,
+    };
   }
 
   return {
-    userId: user.id,
-    email: user.email ?? null,
-    profile,
+    status: 'authorized',
+    session: {
+      userId: user.id,
+      email: user.email ?? null,
+      profile,
+    },
   };
+}
+
+export async function requireAdminSession(): Promise<AdminSessionContext> {
+  const access = await getAdminAccessState();
+
+  if (access.status === 'unauthenticated') {
+    throw new Error('[ADMIN_AUTH_ERROR] Unauthenticated admin request.');
+  }
+
+  if (access.status === 'unauthorized') {
+    throw new Error('[ADMIN_AUTH_ERROR] Authenticated user is not registered in admin_profiles.');
+  }
+
+  return access.session;
 }
