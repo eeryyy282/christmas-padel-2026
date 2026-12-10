@@ -180,3 +180,25 @@ ADD TABLE tournaments,
   pools,
   teams,
   matches;
+GRANT USAGE ON SCHEMA public TO anon,
+  authenticated,
+  service_role;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role;
+GRANT SELECT ON TABLE public.tournaments,
+  public.rundown_items,
+  public.pools,
+  public.teams,
+  public.matches TO anon;
+GRANT SELECT ON TABLE public.admin_profiles TO authenticated;
+GRANT SELECT,
+  INSERT,
+  UPDATE,
+  DELETE ON TABLE public.tournaments,
+  public.rundown_items,
+  public.pools,
+  public.teams,
+  public.matches TO authenticated;
+GRANT EXECUTE ON FUNCTION public.is_tournament_admin() TO anon,
+  authenticated,
+  service_role;
