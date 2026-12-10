@@ -44,27 +44,66 @@ export const id = {
 
   header: {
     activeSessionPrefix: 'Sedang Berlangsung',
+    nextSessionPrefix: 'Sesi Berikutnya',
     courtsLabel: 'Lapangan',
     formatLabel: 'Format',
     rulesLabel: 'Aturan Race-To',
-    goldenPointLabel: 'Golden Point Aktif',
+    goldenPointLabel: 'Golden Point',
     adminLink: 'Panel Admin',
+    connectionLabel: 'Status koneksi langsung',
+    raceToShort: {
+      group: 'Grup',
+      playoff: 'Play-Off',
+      qf: 'QF',
+      sf: 'SF',
+      thirdPlace: 'Juara 3',
+      final: 'Final',
+      prefix: 'RT',
+    },
   },
 
   tabs: {
+    navLabel: 'Navigasi bagian turnamen',
     rundown: 'Jadwal',
     pools: 'Pool & Grup',
     knockout: 'Knockout',
   },
 
+  publicStates: {
+    noActiveTitle: 'Belum Ada Turnamen Aktif',
+    noActiveDescription:
+      'Jadwal dan klasemen akan tampil otomatis di sini saat turnamen diaktifkan oleh panitia.',
+    loadErrorTitle: 'Gagal Memuat Data Turnamen',
+    loadErrorDescription:
+      'Terjadi kendala saat mengambil data terbaru. Muat ulang halaman beberapa saat lagi.',
+    poolsPlaceholderTitle: 'Tampilan Pool & Klasemen',
+    poolsPlaceholderDescription:
+      'Data pool dan pasangan sudah tersinkronisasi secara langsung. Tampilan papan klasemen lengkap hadir pada tahap berikutnya.',
+    bracketPlaceholderTitle: 'Tampilan Bagan Knockout',
+    bracketPlaceholderDescription:
+      'Slot babak gugur sudah tersinkronisasi secara langsung. Visualisasi bagan interaktif hadir pada tahap berikutnya.',
+    poolsSummaryCount: 'pool terdaftar',
+    teamsSummaryCount: 'pasangan terdaftar',
+    knockoutSummaryCount: 'slot pertandingan knockout',
+  },
+
   rundown: {
     title: 'Jadwal Pertandingan',
+    tableCaption: 'Daftar sesi jadwal pertandingan turnamen dalam waktu WIB',
     empty: 'Belum ada sesi jadwal yang ditambahkan.',
+    emptyFiltered: 'Tidak ada sesi dengan status yang dipilih.',
+    filterLabel: 'Filter status jadwal',
+    filters: {
+      all: 'Semua',
+      ongoing: 'Berlangsung',
+      pending: 'Pending',
+      completed: 'Selesai',
+    },
     columns: {
       time: 'Waktu (WIB)',
       duration: 'Durasi',
-      session: 'Agenda & Keterangan',
-      area: 'Lapangan / Area',
+      session: 'Sesi & Detail',
+      area: 'Area / Court',
       pic: 'PIC',
       status: 'Status',
     },
