@@ -1,34 +1,45 @@
 # UI/UX Design Guidelines: Padel Reserve Tournament Hub
 
-## 1. Visual Direction & Anti-AI Slop Rules
+## 1. Visual Direction & Premier Court Palette
 
-- **Aesthetic:** Crisp athletic editorial scoreboard inspired by outdoor padel court surfaces (clean warm-off-white surface, deep court-slate ink, and **one bright accent moment**: vivid padel-court blue or electric lime-green strictly for active match badges, qualified borders, and primary CTAs).
-- **Strictly Forbidden:** Purple gradients, gradient text, glowing cards, floating decorative blobs, pill badges stacked above headlines, tiny ALL CAPS micro-labels everywhere, decorative boxes around every icon, bouncing animations, or defaulting to `Inter`.
+- **Aesthetic:** **Premier Court Scoreboard** — crisp broadcast-grade athletic editorial scoreboard pairing Deep Court Navy headers with a high-contrast Crisp Light body and **one bright accent moment** (Optic Padel Lime).
+- **Color Palette & Tokens (`src/app/globals.css`):**
+  - **Court Navy (Primary Dark Surface):** `#0B1F3A` (`--color-court-navy`) for the hero broadcast header, table headers, pool card headers, active/final match headers, winning score boxes, and Champion podium card; `#132B4C` (`--color-court-navy-elevated`) for elevated dark panels (e.g., Active Session Banner).
+  - **Optic Padel Lime (One Bright Accent Moment):** `#C8F526` (`--color-optic-lime`, hover/border `#B4E01E`) reserved strictly for live status dots, active session accents on dark navy, `Berlangsung` badges, winning scoreboard digits, and the Champion podium top bar.
+  - **Crisp Light Canvas:** `#F1F5F9` (`--color-surface`) page background, `#FFFFFF` (`--color-surface-elevated`) cards, `#F8FAFC` (`--color-surface-subtle`) secondary card headers, and `#CBD5E1` / `#E2E8F0` sharp borders.
+  - **Court Slate Ink:** `#0F172A` (`--color-ink`) primary text and `#475569` (`--color-ink-muted`) secondary text.
+  - **Court Blue & Bronze:** `#1D4ED8` (`--color-court-blue`) for interactive links/focus rings on light surfaces; `#B45309` (`--color-bronze`) for Pool Runner-Up markers and 3rd Place podium borders.
+- **Strict WCAG Contrast Guardrail:**
+  - **NEVER** render `#C8F526` (Optic Padel Lime) as text or icons directly on white or light backgrounds.
+  - Pair `#C8F526` **exclusively** with `#0B1F3A` (either `#C8F526` text/dot/border on `#0B1F3A` / `#132B4C` dark surfaces, OR a solid `#C8F526` badge background with bold `#0B1F3A` dark ink text).
+  - For active underlines, buttons, and interactive links on light surfaces, use `#0B1F3A` or `#1D4ED8`.
+- **Strictly Forbidden (Anti-AI Slop):** Purple gradients, gradient text, neon glow box-shadows, floating decorative blobs, pill badges stacked above headlines, tiny ALL CAPS micro-labels everywhere, decorative boxes around every icon, bouncing animations, or defaulting to `Inter`.
 - **Typography:** Self-hosted via `next/font/google`:
   - Headings & Team Names: `Plus Jakarta Sans` (weights 600, 700)
   - Body & UI Controls: `DM Sans` (weights 400, 500, 600)
   - Scores, Timestamps & Standings Numbers: `JetBrains Mono` with `tabular-nums` so numbers align cleanly vertically.
 - **Grid & Spacing:** Strict 4-point grid system (`4px, 8px, 12px, 16px, 24px, 32px`). Left-aligned layouts for tables, schedules, and forms; center alignment only where proportionally fitting (e.g., Podium cards).
-- **Motion:** Subtle state transitions (`150ms ease-out`) for score highlight flashes and tab switches; honor `prefers-reduced-motion`.
+- **Motion:** Subtle state transitions (`150ms ease-out`) for score highlight flashes, disclosures, and tab switches; honor `prefers-reduced-motion`.
 
 ## 2. Layout & Responsive Behavior
 
 - **Public Shell:**
-  - Compact top header with event title, venue, date, and subtle live connection dot (`Live` / `Sinkronisasi`).
-  - Single-row sticky tab navigation (`Jadwal`, `Pool & Grup`, `Knockout`) with one clear active underline indicator.
-  - Skeleton loaders matching exact card/table heights during initial data hydration.
+  - Full-width Deep Court Navy (`#0B1F3A`) top broadcast header with subtle architectural court-line geometry (`<= 6%` opacity), event title, venue, date, rule chips, live connection dot (`Live` / `Sinkronisasi`), outlined `Panel Admin` button, and elevated `#132B4C` Active Session Banner.
+  - Single-row sticky white tab navigation (`Jadwal`, `Pool & Grup`, `Knockout`) with crisp `#CBD5E1` bottom border, `#0B1F3A` active text, and a `3px` active underline indicator.
+  - Skeleton loaders matching exact dark header, tab bar, and card/table heights during initial data hydration.
 - **Rundown View:**
-  - Mobile: Clean stacked timeline cards showing `HH:mm - HH:mm WIB`, bold session title, court badge, PIC, and status indicator.
-  - Desktop: Clean structured table matching the clarity of the spreadsheet without visual clutter.
+  - Mobile: Clean stacked timeline cards showing `HH:mm - HH:mm WIB`, bold session title, court/area, PIC, and Premier Court status badge.
+  - Desktop: Clean structured table with `#0B1F3A` dark navy header row and crisp white column labels.
 - **Pool & Standings View:**
   - Responsive 1-col (mobile) -> 2-col (tablet) -> 3-col (desktop) grid for Pools A-F.
-  - Each pool card shows Rank, Pair Name (with Player 1 & 2 subtitle), `W`, `L`, `GD`, and clean subtle left-border highlights for Rank 1 (Juara Grup) and Rank 2 (Play-Off RU).
-  - Collapsible drawer/modal per pool to inspect individual match scores.
+  - Each pool card features a solid `#0B1F3A` dark navy header bar, semantic standings table (`Rank`, `Tim / Pasangan`, `M`, `W`, `L`, `GD`), and Rank 1 (Juara Grup) / Rank 2 (Play-Off RU) left-border markers shown once pool activity begins.
+  - Native collapsible match history disclosure at the bottom of each pool card.
 - **Knockout Bracket View:**
-  - Desktop/Tablet: Horizontal scrollable SVG/CSS connected bracket (Play-Off -> 2 Tiket Terbaik Summary -> Quarter Final -> Semi Final -> Grand Final & 3rd Place -> Podium).
-  - Mobile: Stage-switcher segmented control (`Play-Off` | `8 Besar` | `Semi Final` | `Final & Juara`) so participants never have to pinch-zoom a cramped full bracket on a phone screen, with a button to view full horizontal bracket if desired.
+  - Desktop/Tablet: Horizontally scrollable DOM-measured SVG connected bracket (`Play-Off` + stacked-header `2 Tiket Terbaik Summary` -> `Quarter Final` -> `Semi Final` -> `Grand Final` & separated `3rd Place` -> `Podium`).
+  - Match cards feature `#0B1F3A` headers for live/`Grand Final` matches (`#F8FAFC` for scheduled/completed), and `#0B1F3A` + `#C8F526` scoreboard boxes for winning teams.
+  - Mobile: Stage-switcher segmented control (`Play-Off` | `8 Besar` | `Semi Final` | `Final & Juara`) with `44px` minimum touch targets, plus toggle to view full horizontal bracket.
 - **Admin Panel (`/admin`):**
-  - High-utility layout with large touch targets (`min-h-[44px]`) for court-side mobile scorekeepers.
+  - High-utility Premier Court layout (`#0B1F3A` top bar, crisp light workspace, `#0B1F3A` / `#C8F526` high-contrast primary actions) with large touch targets (`min-h-[44px]`) for court-side mobile scorekeepers.
   - Optimistic UI feedback with clear rollback toast if network fails.
   - Explicit confirmation modals for destructive actions (deleting teams/pools or overwriting downstream knockout scores).
 

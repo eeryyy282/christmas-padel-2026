@@ -1,6 +1,6 @@
 import type { MatchRow, MatchStage, MatchStatus } from '@/lib/supabase/types';
 import { computePlayoffBestTwo } from './playoff';
-import { isValidNonNegativeInt } from './standings';
+import { isValidNonNegativeInt, poolHasStandingActivity } from './standings';
 import type {
   BracketState,
   BracketValidationError,
@@ -271,33 +271,43 @@ export function seedGroupWinners(
     (a, b) => a.pool.sort_order - b.pool.sort_order,
   );
 
-  const winnersWithPoolOrder = orderedPools
+  if (mode === 'pool_order') {
+    const seededByPoolOrder: Array<PoolStandingEntry | null> = [];
+    for (let index = 0; index < 6; index += 1) {
+      const poolItem = orderedPools[index];
+      seededByPoolOrder.push(
+        poolItem && poolHasStandingActivity(poolItem) ? (poolItem.winner ?? null) : null,
+      );
+    }
+    return seededByPoolOrder;
+  }
+
+  const activeWinners = orderedPools
     .filter(
-      (item): item is PoolWithStandings & { winner: PoolStandingEntry } => item.winner !== null,
+      (item): item is PoolWithStandings & { winner: PoolStandingEntry } =>
+        poolHasStandingActivity(item) && item.winner !== null,
     )
     .map((item) => ({
       winner: item.winner,
       poolOrder: item.pool.sort_order,
     }));
 
-  if (mode === 'performance') {
-    winnersWithPoolOrder.sort((a, b) => {
-      if (b.winner.wins !== a.winner.wins) {
-        return b.winner.wins - a.winner.wins;
-      }
-      if (b.winner.gameDiff !== a.winner.gameDiff) {
-        return b.winner.gameDiff - a.winner.gameDiff;
-      }
-      if (b.winner.gamesWon !== a.winner.gamesWon) {
-        return b.winner.gamesWon - a.winner.gamesWon;
-      }
-      return a.poolOrder - b.poolOrder;
-    });
-  }
+  activeWinners.sort((a, b) => {
+    if (b.winner.wins !== a.winner.wins) {
+      return b.winner.wins - a.winner.wins;
+    }
+    if (b.winner.gameDiff !== a.winner.gameDiff) {
+      return b.winner.gameDiff - a.winner.gameDiff;
+    }
+    if (b.winner.gamesWon !== a.winner.gamesWon) {
+      return b.winner.gamesWon - a.winner.gamesWon;
+    }
+    return a.poolOrder - b.poolOrder;
+  });
 
   const seeded: Array<PoolStandingEntry | null> = [];
   for (let index = 0; index < 6; index += 1) {
-    seeded.push(winnersWithPoolOrder[index]?.winner ?? null);
+    seeded.push(activeWinners[index]?.winner ?? null);
   }
   return seeded;
 }
@@ -337,10 +347,10 @@ export function resolveBracketState(
 
     const teamAId = isManualOverride
       ? (source?.team_a_id ?? null)
-      : (derivedTeamAId ?? source?.team_a_id ?? null);
+      : (source?.team_a_id ?? derivedTeamAId ?? null);
     const teamBId = isManualOverride
       ? (source?.team_b_id ?? null)
-      : (derivedTeamBId ?? source?.team_b_id ?? null);
+      : (source?.team_b_id ?? derivedTeamBId ?? null);
 
     const scoreA = source?.score_a ?? null;
     const scoreB = source?.score_b ?? null;
@@ -394,21 +404,29 @@ export function resolveBracketState(
     return resolved;
   };
 
+  const getActivePoolRunnerUpId = (code: string): string | null => {
+    const pool = poolByCode.get(code);
+    if (!pool || !poolHasStandingActivity(pool)) {
+      return null;
+    }
+    return pool.runnerUp?.teamId ?? null;
+  };
+
   // 1. Resolve Play-Off Runner-Up matches (PO-1: RU A vs B, PO-2: RU C vs D, PO-3: RU E vs F)
   const po1 = buildResolvedMatch(
     KNOCKOUT_SLOT_TEMPLATES[0]!,
-    poolByCode.get('A')?.runnerUp?.teamId ?? null,
-    poolByCode.get('B')?.runnerUp?.teamId ?? null,
+    getActivePoolRunnerUpId('A'),
+    getActivePoolRunnerUpId('B'),
   );
   const po2 = buildResolvedMatch(
     KNOCKOUT_SLOT_TEMPLATES[1]!,
-    poolByCode.get('C')?.runnerUp?.teamId ?? null,
-    poolByCode.get('D')?.runnerUp?.teamId ?? null,
+    getActivePoolRunnerUpId('C'),
+    getActivePoolRunnerUpId('D'),
   );
   const po3 = buildResolvedMatch(
     KNOCKOUT_SLOT_TEMPLATES[2]!,
-    poolByCode.get('E')?.runnerUp?.teamId ?? null,
-    poolByCode.get('F')?.runnerUp?.teamId ?? null,
+    getActivePoolRunnerUpId('E'),
+    getActivePoolRunnerUpId('F'),
   );
 
   // Build effective Play-Off MatchRows with resolved participant IDs so computePlayoffBestTwo works cleanly

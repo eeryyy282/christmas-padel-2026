@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { MatchRow, TeamRow } from '@/lib/supabase/types';
-import { computePoolStandings } from '../standings';
+import type { MatchRow, PoolRow, TeamRow } from '@/lib/supabase/types';
+import { computeAllPoolStandings, computePoolStandings } from '../standings';
 
 const TOURNAMENT_ID = '00000000-0000-4000-8000-000000000001';
 const POOL_A_ID = '00000000-0000-4000-8000-000000000101';
@@ -337,5 +337,28 @@ describe('computePoolStandings', () => {
 
     expect(result.invalidMatchIds).toEqual(['match-GRP-A-1', 'match-GRP-A-2']);
     expect(result.entries.every((entry) => entry.played === 0)).toBe(true);
+  });
+
+  it('sets hasActivity: false and needsRefereeDecision: false for all entries when a pool has 0 matches and no manual overrides', () => {
+    const teams = [makeTeam('A3', 3), makeTeam('A1', 1), makeTeam('A4', 4), makeTeam('A2', 2)];
+
+    const result = computePoolStandings(teams, []);
+
+    expect(result.hasActivity).toBe(false);
+    expect(result.hasUnresolvedTie).toBe(false);
+    expect(result.entries.map((entry) => entry.teamId)).toEqual(['A1', 'A2', 'A3', 'A4']);
+    expect(result.entries.every((entry) => entry.needsRefereeDecision === false)).toBe(true);
+
+    const pool: PoolRow = {
+      id: POOL_A_ID,
+      tournament_id: TOURNAMENT_ID,
+      code: 'A',
+      name: 'POOL A',
+      sort_order: 1,
+    };
+    const [poolSummary] = computeAllPoolStandings([pool], teams, []);
+    expect(poolSummary?.hasActivity).toBe(false);
+    expect(poolSummary?.winner).toBeNull();
+    expect(poolSummary?.runnerUp).toBeNull();
   });
 });

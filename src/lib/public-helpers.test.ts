@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import type { RundownItemRow } from '@/lib/supabase/types';
+import type { MatchRow, PoolRow, RundownItemRow, TeamRow } from '@/lib/supabase/types';
+import { computeAllPoolStandings, resolveBracketState } from '@/lib/tournament-engine';
 import {
+  buildTeamsByIdMap,
   filterRundownItems,
   formatIndonesianDate,
+  formatPlayerPairSubtitle,
+  formatSignedDiff,
   formatTimeWib,
   formatTimeWindowWib,
+  getPoolMatchesSummary,
+  groupKnockoutMatchesByStage,
   parseRulesConfig,
   parseTabParam,
+  resolveMatchTeamDisplay,
   selectActiveRundownItem,
 } from './public-helpers';
 
@@ -111,5 +118,336 @@ describe('public view helpers', () => {
       playoff_race_to: 3,
       golden_point: false,
     });
+  });
+
+  it('formats player pair subtitles and signed game differences cleanly', () => {
+    expect(formatPlayerPairSubtitle('Budi', 'Andi')).toBe('Budi / Andi');
+    expect(formatPlayerPairSubtitle('Budi', '')).toBe('Budi');
+    expect(formatPlayerPairSubtitle('', 'Andi')).toBe('Andi');
+    expect(formatPlayerPairSubtitle('  ', null)).toBeNull();
+
+    expect(formatSignedDiff(5)).toBe('+5');
+    expect(formatSignedDiff(0)).toBe('0');
+    expect(formatSignedDiff(-3)).toBe('-3');
+  });
+
+  it('resolves populated teams, null placeholders, and fallback labels deterministically', () => {
+    const teams: TeamRow[] = [
+      {
+        id: 'team-1',
+        tournament_id: '00000000-0000-4000-8000-000000000001',
+        pool_id: 'pool-a',
+        display_name: 'Garuda Pair',
+        player_1_name: 'Budi',
+        player_2_name: 'Andi',
+        slot_number: 1,
+        manual_wins: null,
+        manual_losses: null,
+        manual_game_diff: null,
+        manual_rank: null,
+        override_note: null,
+        created_at: '2026-12-10T00:00:00Z',
+        updated_at: '2026-12-10T00:00:00Z',
+      },
+    ];
+    const teamsById = buildTeamsByIdMap(teams);
+
+    expect(resolveMatchTeamDisplay('team-1', 'Juara Grup #1', teamsById, 'Menunggu')).toEqual({
+      name: 'Garuda Pair',
+      subtitle: 'Budi / Andi',
+      isPlaceholder: false,
+    });
+
+    expect(resolveMatchTeamDisplay(null, 'Pemenang PO #1', teamsById, 'Menunggu')).toEqual({
+      name: 'Pemenang PO #1',
+      subtitle: null,
+      isPlaceholder: true,
+    });
+
+    expect(resolveMatchTeamDisplay('missing-id', '  ', teamsById, 'Menunggu')).toEqual({
+      name: 'Menunggu',
+      subtitle: null,
+      isPlaceholder: true,
+    });
+  });
+
+  it('summarizes pool group matches including completed and walkover statuses in sort_order', () => {
+    const matches: MatchRow[] = [
+      {
+        id: 'm-2',
+        tournament_id: 't1',
+        stage: 'group',
+        pool_id: 'pool-a',
+        match_code: 'GRP-A-2',
+        label: 'Match 2',
+        court_name: 'Court 1',
+        race_to: 4,
+        team_a_id: 'a3',
+        team_b_id: 'a4',
+        team_a_placeholder: null,
+        team_b_placeholder: null,
+        score_a: null,
+        score_b: null,
+        winner_team_id: 'a3',
+        status: 'walkover',
+        is_manual_override: false,
+        override_reason: null,
+        sort_order: 2,
+        updated_at: '2026-12-10T00:00:00Z',
+      },
+      {
+        id: 'm-1',
+        tournament_id: 't1',
+        stage: 'group',
+        pool_id: 'pool-a',
+        match_code: 'GRP-A-1',
+        label: 'Match 1',
+        court_name: 'Court 1',
+        race_to: 4,
+        team_a_id: 'a1',
+        team_b_id: 'a2',
+        team_a_placeholder: null,
+        team_b_placeholder: null,
+        score_a: 4,
+        score_b: 2,
+        winner_team_id: 'a1',
+        status: 'completed',
+        is_manual_override: false,
+        override_reason: null,
+        sort_order: 1,
+        updated_at: '2026-12-10T00:00:00Z',
+      },
+      {
+        id: 'm-3',
+        tournament_id: 't1',
+        stage: 'group',
+        pool_id: 'pool-a',
+        match_code: 'GRP-A-3',
+        label: 'Match 3',
+        court_name: 'Court 2',
+        race_to: 4,
+        team_a_id: 'a1',
+        team_b_id: 'a3',
+        team_a_placeholder: null,
+        team_b_placeholder: null,
+        score_a: null,
+        score_b: null,
+        winner_team_id: null,
+        status: 'scheduled',
+        is_manual_override: false,
+        override_reason: null,
+        sort_order: 3,
+        updated_at: '2026-12-10T00:00:00Z',
+      },
+      {
+        id: 'm-other',
+        tournament_id: 't1',
+        stage: 'playoff',
+        pool_id: null,
+        match_code: 'PO-1',
+        label: 'PO 1',
+        court_name: 'Court 1',
+        race_to: 3,
+        team_a_id: null,
+        team_b_id: null,
+        team_a_placeholder: 'RU A',
+        team_b_placeholder: 'RU B',
+        score_a: null,
+        score_b: null,
+        winner_team_id: null,
+        status: 'scheduled',
+        is_manual_override: false,
+        override_reason: null,
+        sort_order: 1,
+        updated_at: '2026-12-10T00:00:00Z',
+      },
+    ];
+
+    const summary = getPoolMatchesSummary('pool-a', matches);
+    expect(summary.totalCount).toBe(3);
+    expect(summary.completedCount).toBe(2);
+    expect(summary.matches.map((match) => match.match_code)).toEqual([
+      'GRP-A-1',
+      'GRP-A-2',
+      'GRP-A-3',
+    ]);
+  });
+
+  it('groups knockout stages cleanly including manual overrides and unresolved Play-Off ties', () => {
+    const pools: PoolRow[] = ['A', 'B', 'C', 'D', 'E', 'F'].map((code, idx) => ({
+      id: `pool-${code}`,
+      tournament_id: 't1',
+      code,
+      name: `POOL ${code}`,
+      sort_order: idx + 1,
+    }));
+
+    const teams: TeamRow[] = pools.flatMap((pool) => [
+      {
+        id: `W-${pool.code}`,
+        tournament_id: 't1',
+        pool_id: pool.id,
+        display_name: `Winner ${pool.code}`,
+        player_1_name: '',
+        player_2_name: '',
+        slot_number: 1,
+        manual_wins: 3,
+        manual_losses: 0,
+        manual_game_diff: 6,
+        manual_rank: 1,
+        override_note: 'Manual seed',
+        created_at: '2026-12-10T00:00:00Z',
+        updated_at: '2026-12-10T00:00:00Z',
+      },
+      {
+        id: `RU-${pool.code}`,
+        tournament_id: 't1',
+        pool_id: pool.id,
+        display_name: `RU ${pool.code}`,
+        player_1_name: '',
+        player_2_name: '',
+        slot_number: 2,
+        manual_wins: 2,
+        manual_losses: 1,
+        manual_game_diff: 2,
+        manual_rank: 2,
+        override_note: null,
+        created_at: '2026-12-10T00:00:00Z',
+        updated_at: '2026-12-10T00:00:00Z',
+      },
+    ]);
+
+    const poolStandings = computeAllPoolStandings(pools, teams, []);
+    const playoffMatches: MatchRow[] = [
+      {
+        id: 'po-1',
+        tournament_id: 't1',
+        stage: 'playoff',
+        pool_id: null,
+        match_code: 'PO-1',
+        label: 'MATCH PO-1',
+        court_name: 'Court 1',
+        race_to: 3,
+        team_a_id: 'RU-A',
+        team_b_id: 'RU-B',
+        team_a_placeholder: 'RU Grup A',
+        team_b_placeholder: 'RU Grup B',
+        score_a: 3,
+        score_b: 1,
+        winner_team_id: 'RU-A',
+        status: 'completed',
+        is_manual_override: false,
+        override_reason: null,
+        sort_order: 1,
+        updated_at: '2026-12-10T00:00:00Z',
+      },
+      {
+        id: 'po-2',
+        tournament_id: 't1',
+        stage: 'playoff',
+        pool_id: null,
+        match_code: 'PO-2',
+        label: 'MATCH PO-2',
+        court_name: 'Court 2',
+        race_to: 3,
+        team_a_id: 'RU-C',
+        team_b_id: 'RU-D',
+        team_a_placeholder: 'RU Grup C',
+        team_b_placeholder: 'RU Grup D',
+        score_a: 3,
+        score_b: 1,
+        winner_team_id: 'RU-C',
+        status: 'completed',
+        is_manual_override: false,
+        override_reason: null,
+        sort_order: 2,
+        updated_at: '2026-12-10T00:00:00Z',
+      },
+      {
+        id: 'po-3',
+        tournament_id: 't1',
+        stage: 'playoff',
+        pool_id: null,
+        match_code: 'PO-3',
+        label: 'MATCH PO-3',
+        court_name: 'Court 3',
+        race_to: 3,
+        team_a_id: 'RU-E',
+        team_b_id: 'RU-F',
+        team_a_placeholder: 'RU Grup E',
+        team_b_placeholder: 'RU Grup F',
+        score_a: 3,
+        score_b: 1,
+        winner_team_id: 'RU-E',
+        status: 'completed',
+        is_manual_override: true,
+        override_reason: 'Referee verified',
+        sort_order: 3,
+        updated_at: '2026-12-10T00:00:00Z',
+      },
+    ];
+
+    const bracketState = resolveBracketState(playoffMatches, poolStandings, {
+      mode: 'performance',
+    });
+    const stages = groupKnockoutMatchesByStage(bracketState);
+
+    expect(stages.playoff.map((match) => match.matchCode)).toEqual(['PO-1', 'PO-2', 'PO-3']);
+    expect(stages.qf.map((match) => match.matchCode)).toEqual(['QF-1', 'QF-2', 'QF-3', 'QF-4']);
+    expect(stages.sf.map((match) => match.matchCode)).toEqual(['SF-1', 'SF-2']);
+    expect(stages.final.matchCode).toBe('FINAL');
+    expect(stages.thirdPlace.matchCode).toBe('3RD');
+    expect(stages.playoff[2].isManualOverride).toBe(true);
+    expect(bracketState.playoffBestTwo.requiresManualResolution).toBe(true);
+    expect(bracketState.playoffBestTwo.tiedCandidateIds).toEqual(['RU-A', 'RU-C', 'RU-E']);
+  });
+
+  it('displays official bracket placeholders instead of placeholder pool teams before group play begins', () => {
+    const pools: PoolRow[] = ['A', 'B', 'C', 'D', 'E', 'F'].map((code, idx) => ({
+      id: `pool-${code}`,
+      tournament_id: 't1',
+      code,
+      name: `POOL ${code}`,
+      sort_order: idx + 1,
+    }));
+
+    const teams: TeamRow[] = pools.flatMap((pool) =>
+      [1, 2, 3, 4].map((slot) => ({
+        id: `team-${pool.code}${slot}`,
+        tournament_id: 't1',
+        pool_id: pool.id,
+        display_name: `Tim ${pool.code}${slot}`,
+        player_1_name: '',
+        player_2_name: '',
+        slot_number: slot,
+        manual_wins: null,
+        manual_losses: null,
+        manual_game_diff: null,
+        manual_rank: null,
+        override_note: null,
+        created_at: '2026-12-10T00:00:00Z',
+        updated_at: '2026-12-10T00:00:00Z',
+      })),
+    );
+
+    const teamsById = buildTeamsByIdMap(teams);
+    const unplayedPoolStandings = computeAllPoolStandings(pools, teams, []);
+    const bracketState = resolveBracketState([], unplayedPoolStandings, { mode: 'performance' });
+
+    const po1A = resolveMatchTeamDisplay(
+      bracketState.matchesByCode['PO-1'].teamAId,
+      bracketState.matchesByCode['PO-1'].teamAPlaceholder,
+      teamsById,
+      'Menunggu Hasil',
+    );
+    const qf1A = resolveMatchTeamDisplay(
+      bracketState.matchesByCode['QF-1'].teamAId,
+      bracketState.matchesByCode['QF-1'].teamAPlaceholder,
+      teamsById,
+      'Menunggu Hasil',
+    );
+
+    expect(po1A).toEqual({ name: 'RU Grup A', subtitle: null, isPlaceholder: true });
+    expect(qf1A).toEqual({ name: 'Juara Grup #1', subtitle: null, isPlaceholder: true });
   });
 });

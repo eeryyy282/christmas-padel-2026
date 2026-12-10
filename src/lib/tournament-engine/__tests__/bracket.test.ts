@@ -3,6 +3,7 @@ import type { MatchRow, PoolRow, TeamRow } from '@/lib/supabase/types';
 import type { PoolStandingEntry, PoolWithStandings } from '../types';
 import { detectDownstreamConflicts, resolveBracketState } from '../bracket';
 import { generateRoundRobinFixtures } from '../fixtures';
+import { computeAllPoolStandings } from '../standings';
 
 const TOURNAMENT_ID = '00000000-0000-4000-8000-000000000001';
 
@@ -378,6 +379,57 @@ describe('resolveBracketState', () => {
     expect(conflict.playedMatchCodes).toEqual(['QF-1']);
     expect(conflict.affectedMatchCodes).toEqual(['QF-1', 'SF-1', 'FINAL', '3RD']);
     expect(conflict.manuallyLockedMatchCodes).toEqual(['QF-1']);
+  });
+
+  it('does NOT prematurely populate PO-1..PO-3 or QF-1..QF-4 when pools have 0 matches and no manual overrides', () => {
+    const pools: PoolRow[] = ['A', 'B', 'C', 'D', 'E', 'F'].map((code, idx) => ({
+      id: `pool-${code}`,
+      tournament_id: TOURNAMENT_ID,
+      code,
+      name: `POOL ${code}`,
+      sort_order: idx + 1,
+    }));
+
+    const unplayedTeams: TeamRow[] = pools.flatMap((pool) =>
+      [1, 2, 3, 4].map((slot) => ({
+        id: `team-${pool.code}${slot}`,
+        tournament_id: TOURNAMENT_ID,
+        pool_id: pool.id,
+        display_name: `Tim ${pool.code}${slot}`,
+        player_1_name: '',
+        player_2_name: '',
+        slot_number: slot,
+        manual_wins: null,
+        manual_losses: null,
+        manual_game_diff: null,
+        manual_rank: null,
+        override_note: null,
+        created_at: '2026-12-10T00:00:00Z',
+        updated_at: '2026-12-10T00:00:00Z',
+      })),
+    );
+
+    const unplayedStandings = computeAllPoolStandings(pools, unplayedTeams, []);
+    const emptyMatches = makeEmptyKnockoutMatches();
+
+    for (const mode of ['performance', 'pool_order'] as const) {
+      const state = resolveBracketState(emptyMatches, unplayedStandings, { mode });
+      for (const code of ['PO-1', 'PO-2', 'PO-3', 'QF-1', 'QF-2', 'QF-3', 'QF-4'] as const) {
+        expect(state.matchesByCode[code].teamAId).toBeNull();
+        expect(state.matchesByCode[code].teamBId).toBeNull();
+      }
+      expect(state.matchesByCode['PO-1'].teamAPlaceholder).toBe('RU Grup A');
+      expect(state.matchesByCode['QF-1'].teamAPlaceholder).toBe('Juara Grup #1');
+      expect(state.matchesByCode['QF-1'].teamBPlaceholder).toBe('Pemenang PO #1');
+    }
+
+    // Explicit DB assignment on a knockout row is still respected even when pools are unplayed
+    const withExplicitAssignment = emptyMatches.map((match) =>
+      match.match_code === 'QF-1' ? { ...match, team_a_id: 'team-A1' } : match,
+    );
+    const explicitState = resolveBracketState(withExplicitAssignment, unplayedStandings);
+    expect(explicitState.matchesByCode['QF-1'].teamAId).toBe('team-A1');
+    expect(explicitState.matchesByCode['QF-1'].teamBId).toBeNull();
   });
 });
 

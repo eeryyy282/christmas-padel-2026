@@ -76,15 +76,6 @@ export const id = {
     loadErrorTitle: 'Gagal Memuat Data Turnamen',
     loadErrorDescription:
       'Terjadi kendala saat mengambil data terbaru. Muat ulang halaman beberapa saat lagi.',
-    poolsPlaceholderTitle: 'Tampilan Pool & Klasemen',
-    poolsPlaceholderDescription:
-      'Data pool dan pasangan sudah tersinkronisasi secara langsung. Tampilan papan klasemen lengkap hadir pada tahap berikutnya.',
-    bracketPlaceholderTitle: 'Tampilan Bagan Knockout',
-    bracketPlaceholderDescription:
-      'Slot babak gugur sudah tersinkronisasi secara langsung. Visualisasi bagan interaktif hadir pada tahap berikutnya.',
-    poolsSummaryCount: 'pool terdaftar',
-    teamsSummaryCount: 'pasangan terdaftar',
-    knockoutSummaryCount: 'slot pertandingan knockout',
   },
 
   rundown: {
@@ -118,9 +109,17 @@ export const id = {
   pools: {
     title: 'Pool & Klasemen',
     empty: 'Belum ada pool yang terdaftar.',
+    tableCaptionPrefix: 'Klasemen sementara',
+    matchesProgressLabel: 'Pertandingan',
+    legend: {
+      rankOne: 'Juara Grup → 8 Besar',
+      rankTwo: 'Runner-Up → Play-Off',
+      columnsNote: 'M: Main · W: Menang · L: Kalah · GD: Selisih Game',
+    },
     columns: {
       rank: '#',
-      pair: 'Pasangan',
+      pair: 'Tim / Pasangan',
+      played: 'M',
       wins: 'W',
       losses: 'L',
       gameDiff: 'GD',
@@ -131,18 +130,22 @@ export const id = {
       groupWinner: 'Juara Grup',
       playoffRunnerUp: 'Play-Off RU',
       manualOverride: 'Penyesuaian Manual',
+      refereeDecision: 'Perlu Keputusan Wasit',
     },
     actions: {
       viewMatches: 'Lihat Pertandingan',
       hideMatches: 'Tutup Pertandingan',
     },
-    matchesEmpty: 'Belum ada jadwal pertandingan pada pool ini.',
+    matchesEmpty: 'Jadwal pertandingan grup belum dibuat.',
   },
 
   knockout: {
     title: 'Bagan Knockout',
-    viewFullBracket: 'Lihat Bagan Penuh',
+    viewFullBracket: 'Lihat Bagan Lengkap',
     viewByStage: 'Tampilan Per Babak',
+    mobileStageSwitcherLabel: 'Pilih babak knockout',
+    fullBracketRegionLabel: 'Bagan knockout lengkap (geser horizontal)',
+    raceToPrefix: 'Race to',
     stages: {
       playoff: 'Play-Off',
       qf: '8 Besar',
@@ -151,31 +154,38 @@ export const id = {
     },
     stageTitles: {
       playoff: 'Play-Off Runner-Up',
-      bestTwoSummary: '2 Tiket Terbaik Play-Off',
-      qf: 'Quarter Final (8 Besar)',
-      sf: 'Semi Final (4 Besar)',
+      bestTwoSummary: 'Rekap Otomatis: 2 Tiket Terbaik Play-Off',
+      qf: '8 Besar / Quarter Final',
+      sf: 'Semi Final',
       thirdPlace: 'Perebutan Juara 3',
       final: 'Grand Final',
       podium: 'Podium Juara',
     },
-    bestTwoCriteria:
-      'Urutan peringkat: (1) Selisih skor Play-Off, (2) Jumlah game menang Play-Off, (3) Statistik fase grup (W, GD, GW).',
+    bestTwoCriteria: 'Selisih skor terbesar → Skor menang tertinggi → Statistik fase grup',
+    bestTwoPending:
+      'Menunggu seluruh 3 pertandingan Play-Off selesai untuk menentukan 2 tiket terbaik.',
+    bestTwoManualNotice:
+      'Terdapat hasil seri penuh antar pemenang Play-Off. Menunggu keputusan Wasit Utama untuk menentukan tiket 8 Besar:',
+    bestTwoProgressLabel: 'Play-Off selesai',
+    scoreDiffLabel: 'Selisih',
     ticketLabels: {
       ticketOne: 'Tiket #1 → QF 1',
       ticketTwo: 'Tiket #2 → QF 4',
     },
     podium: {
-      first: 'Juara 1',
-      second: 'Juara 2',
+      first: 'Juara 1 (Champion)',
+      second: 'Juara 2 (Runner-Up)',
       third: 'Juara 3',
+      pendingFinal: 'Menunggu hasil Grand Final',
+      pendingThird: 'Menunggu hasil Perebutan Juara 3',
     },
     matchStatus: {
       scheduled: 'Terjadwal',
       ongoing: 'Berlangsung',
       completed: 'Selesai',
-      walkover: 'Walkover (WO)',
+      walkover: 'WO',
     },
-    overrideBadge: 'Keputusan Wasit Utama',
+    overrideBadge: 'Keputusan Wasit',
   },
 
   admin: {

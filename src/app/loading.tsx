@@ -9,32 +9,32 @@ export default function PublicLoading() {
       aria-label={copy.common.loading}
       className="min-h-screen bg-surface text-ink"
     >
-      {/* Header skeleton matching EventHeader height */}
-      <header className="border-b border-border bg-surface-elevated">
+      {/* Header skeleton matching Premier Court EventHeader height */}
+      <header className="court-header-pattern border-b border-court-navy-elevated">
         <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="space-y-2">
-              <div className="h-8 w-64 rounded bg-surface-muted" />
-              <div className="h-4 w-80 max-w-full rounded bg-surface-muted" />
+              <div className="h-8 w-64 rounded bg-court-navy-elevated" />
+              <div className="h-4 w-80 max-w-full rounded bg-court-navy-elevated" />
             </div>
-            <div className="flex items-center gap-4">
-              <div className="h-4 w-16 rounded bg-surface-muted" />
-              <div className="h-4 w-20 rounded bg-surface-muted" />
+            <div className="flex items-center gap-3">
+              <div className="h-7 w-16 rounded bg-court-navy-elevated" />
+              <div className="h-7 w-24 rounded bg-court-navy-elevated" />
             </div>
           </div>
 
-          <div className="mt-4 border-t border-border pt-3">
-            <div className="h-3.5 w-96 max-w-full rounded bg-surface-muted" />
+          <div className="mt-4 border-t border-white/10 pt-3">
+            <div className="h-5 w-96 max-w-full rounded bg-court-navy-elevated" />
           </div>
 
           {/* Active session banner skeleton */}
-          <div className="mt-4 rounded-md border border-border border-l-4 border-l-border bg-surface px-4 py-3">
+          <div className="mt-4 rounded-md border border-white/10 border-l-4 border-l-optic-lime bg-court-navy-elevated px-4 py-3">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-2">
-                <div className="h-3.5 w-48 rounded bg-surface-muted" />
-                <div className="h-5 w-72 max-w-full rounded bg-surface-muted" />
+                <div className="h-3.5 w-48 rounded bg-white/10" />
+                <div className="h-5 w-72 max-w-full rounded bg-white/10" />
               </div>
-              <div className="h-3.5 w-40 rounded bg-surface-muted" />
+              <div className="h-3.5 w-40 rounded bg-white/10" />
             </div>
           </div>
         </div>
@@ -83,12 +83,12 @@ export default function PublicLoading() {
 
         {/* Desktop table skeleton */}
         <div className="mt-4 hidden overflow-hidden rounded-md border border-border bg-surface-elevated md:block">
-          <div className="grid grid-cols-12 gap-4 border-b border-border bg-surface-muted/70 px-4 py-3">
-            <div className="col-span-3 h-3.5 w-24 rounded bg-border" />
-            <div className="col-span-4 h-3.5 w-28 rounded bg-border" />
-            <div className="col-span-2 h-3.5 w-20 rounded bg-border" />
-            <div className="col-span-2 h-3.5 w-16 rounded bg-border" />
-            <div className="col-span-1 h-3.5 w-12 rounded bg-border" />
+          <div className="grid grid-cols-12 gap-4 bg-court-navy px-4 py-3">
+            <div className="col-span-3 h-3.5 w-24 rounded bg-white/20" />
+            <div className="col-span-4 h-3.5 w-28 rounded bg-white/20" />
+            <div className="col-span-2 h-3.5 w-20 rounded bg-white/20" />
+            <div className="col-span-2 h-3.5 w-16 rounded bg-white/20" />
+            <div className="col-span-1 h-3.5 w-12 rounded bg-white/20" />
           </div>
           <div className="divide-y divide-border">
             {SKELETON_ROWS.map((row) => (

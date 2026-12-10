@@ -1,15 +1,26 @@
 @import 'tailwindcss';
 
 @theme inline {
-  --color-surface: #f8f7f4;
+  --color-court-navy: #0b1f3a;
+  --color-court-navy-elevated: #132b4c;
+  --color-optic-lime: #c8f526;
+  --color-optic-lime-hover: #b4e01e;
+  --color-court-blue: #1d4ed8;
+  --color-bronze: #b45309;
+
+  --color-surface: #f1f5f9;
   --color-surface-elevated: #ffffff;
-  --color-surface-muted: #f0eee8;
+  --color-surface-subtle: #f8fafc;
+  --color-surface-muted: #e2e8f0;
   --color-ink: #0f172a;
   --color-ink-muted: #475569;
-  --color-border: #e2e0d8;
-  --color-accent: #0057ff;
-  --color-accent-hover: #0046cc;
-  --color-accent-subtle: #e8f0ff;
+  --color-border: #cbd5e1;
+  --color-border-subtle: #e2e8f0;
+  --color-connector: #cbd5e1;
+
+  --color-accent: #0b1f3a;
+  --color-accent-hover: #132b4c;
+  --color-accent-subtle: #e2e8f0;
   --color-success: #15803d;
   --color-warning: #b45309;
   --color-danger: #b91c1c;
@@ -41,6 +52,16 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Subtle architectural padel-court hairline geometry (<= 5% opacity, zero glow/blobs) */
+.court-header-pattern {
+  background-color: var(--color-court-navy);
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 96px 48px;
+  background-position: center top;
+}
+
 .public-tab {
   position: relative;
 }
@@ -49,7 +70,41 @@
   content: '';
   position: absolute;
   inset: auto 0 0;
-  border-block-end: 2px solid var(--color-accent);
+  border-block-end: 3px solid var(--color-court-navy);
+}
+
+.pool-disclosure > summary {
+  list-style: none;
+}
+
+.pool-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.pool-disclosure::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+.pool-disclosure:not([open])::details-content {
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pool-disclosure::details-content {
+    transition:
+      block-size 150ms ease-out,
+      content-visibility 150ms ease-out allow-discrete;
+  }
+
+  .pool-disclosure .pool-disclosure-chevron {
+    transition: transform 150ms ease-out;
+  }
+}
+
+.pool-disclosure[open] .pool-disclosure-chevron {
+  transform: rotate(180deg);
 }
 
 @media (prefers-reduced-motion: reduce) {

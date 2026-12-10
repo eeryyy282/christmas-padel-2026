@@ -1,11 +1,33 @@
-import type { Json, RulesConfig, RundownItemRow } from '@/lib/supabase/types';
+import type { Json, MatchRow, RulesConfig, RundownItemRow, TeamRow } from '@/lib/supabase/types';
+import type { BracketState, ResolvedKnockoutMatch } from '@/lib/tournament-engine';
 
 export type PublicTabKey = 'rundown' | 'pools' | 'bracket';
 export type RundownFilterKey = 'all' | 'ongoing' | 'pending' | 'completed';
+export type BracketMobileStageKey = 'playoff' | 'qf' | 'sf' | 'final';
 
 export interface ActiveRundownSelection {
   item: RundownItemRow;
   mode: 'ongoing' | 'upcoming';
+}
+
+export interface ResolvedTeamDisplay {
+  name: string;
+  subtitle: string | null;
+  isPlaceholder: boolean;
+}
+
+export interface PoolMatchesSummary {
+  matches: MatchRow[];
+  completedCount: number;
+  totalCount: number;
+}
+
+export interface GroupedKnockoutStages {
+  playoff: [ResolvedKnockoutMatch, ResolvedKnockoutMatch, ResolvedKnockoutMatch];
+  qf: [ResolvedKnockoutMatch, ResolvedKnockoutMatch, ResolvedKnockoutMatch, ResolvedKnockoutMatch];
+  sf: [ResolvedKnockoutMatch, ResolvedKnockoutMatch];
+  thirdPlace: ResolvedKnockoutMatch;
+  final: ResolvedKnockoutMatch;
 }
 
 const INDONESIAN_WEEKDAYS = [
@@ -164,4 +186,89 @@ export function filterRundownItems(
     return ordered;
   }
   return ordered.filter((item) => item.status === filter);
+}
+
+export function formatPlayerPairSubtitle(
+  player1Name: string | null | undefined,
+  player2Name: string | null | undefined,
+): string | null {
+  const p1 = player1Name?.trim() ?? '';
+  const p2 = player2Name?.trim() ?? '';
+
+  if (p1 && p2) {
+    return `${p1} / ${p2}`;
+  }
+  if (p1) {
+    return p1;
+  }
+  if (p2) {
+    return p2;
+  }
+  return null;
+}
+
+export function formatSignedDiff(diff: number): string {
+  if (diff > 0) {
+    return `+${diff}`;
+  }
+  return `${diff}`;
+}
+
+export function buildTeamsByIdMap(teams: readonly TeamRow[]): Map<string, TeamRow> {
+  return new Map(teams.map((team) => [team.id, team]));
+}
+
+export function resolveMatchTeamDisplay(
+  teamId: string | null,
+  placeholder: string | null,
+  teamsById: ReadonlyMap<string, TeamRow>,
+  fallbackLabel: string,
+): ResolvedTeamDisplay {
+  if (teamId) {
+    const team = teamsById.get(teamId);
+    if (team) {
+      return {
+        name: team.display_name,
+        subtitle: formatPlayerPairSubtitle(team.player_1_name, team.player_2_name),
+        isPlaceholder: false,
+      };
+    }
+  }
+
+  const trimmedPlaceholder = placeholder?.trim() ?? '';
+  return {
+    name: trimmedPlaceholder || fallbackLabel,
+    subtitle: null,
+    isPlaceholder: true,
+  };
+}
+
+export function getPoolMatchesSummary(
+  poolId: string,
+  matches: readonly MatchRow[],
+): PoolMatchesSummary {
+  const poolMatches = matches
+    .filter((match) => match.stage === 'group' && match.pool_id === poolId)
+    .sort((a, b) => a.sort_order - b.sort_order);
+
+  const completedCount = poolMatches.filter(
+    (match) => match.status === 'completed' || match.status === 'walkover',
+  ).length;
+
+  return {
+    matches: poolMatches,
+    completedCount,
+    totalCount: poolMatches.length,
+  };
+}
+
+export function groupKnockoutMatchesByStage(bracketState: BracketState): GroupedKnockoutStages {
+  const byCode = bracketState.matchesByCode;
+  return {
+    playoff: [byCode['PO-1'], byCode['PO-2'], byCode['PO-3']],
+    qf: [byCode['QF-1'], byCode['QF-2'], byCode['QF-3'], byCode['QF-4']],
+    sf: [byCode['SF-1'], byCode['SF-2']],
+    thirdPlace: byCode['3RD'],
+    final: byCode.FINAL,
+  };
 }

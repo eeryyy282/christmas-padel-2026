@@ -236,6 +236,7 @@ export function computePoolStandings(
     return {
       poolId,
       entries: [],
+      hasActivity: false,
       hasUnresolvedTie: false,
       invalidMatchIds: [],
     };
@@ -380,6 +381,41 @@ export function computePoolStandings(
     }
   }
 
+  const hasActivity = Array.from(statsMap.values()).some(
+    (stats) => stats.played > 0 || stats.isManualOverride,
+  );
+
+  if (!hasActivity) {
+    const orderedInitial = Array.from(statsMap.values()).sort(compareStableIdentity);
+    const initialEntries: PoolStandingEntry[] = orderedInitial.map((stats, idx) => ({
+      teamId: stats.team.id,
+      poolId: stats.team.pool_id,
+      displayName: stats.team.display_name,
+      player1Name: stats.team.player_1_name,
+      player2Name: stats.team.player_2_name,
+      slotNumber: stats.team.slot_number,
+      played: 0,
+      wins: 0,
+      losses: 0,
+      gamesWon: 0,
+      gamesLost: 0,
+      gameDiff: 0,
+      rank: idx + 1,
+      isManualOverride: false,
+      overrideNote: stats.team.override_note,
+      tieBreakerUsed: 'wins',
+      needsRefereeDecision: false,
+    }));
+
+    return {
+      poolId,
+      entries: initialEntries,
+      hasActivity: false,
+      hasUnresolvedTie: false,
+      invalidMatchIds,
+    };
+  }
+
   const autoSorted = sortAutoStats(autoRankTeams, validMatches);
   const totalCount = teams.length;
   const slots: Array<RankedCandidate | null> = Array.from({ length: totalCount }, () => null);
@@ -476,9 +512,17 @@ export function computePoolStandings(
   return {
     poolId,
     entries,
+    hasActivity: true,
     hasUnresolvedTie: entries.some((entry) => entry.needsRefereeDecision),
     invalidMatchIds,
   };
+}
+
+export function poolHasStandingActivity(pool: PoolWithStandings): boolean {
+  if (typeof pool.hasActivity === 'boolean') {
+    return pool.hasActivity;
+  }
+  return pool.standings.some((entry) => entry.played > 0 || entry.isManualOverride);
 }
 
 export function computeAllPoolStandings(
@@ -498,9 +542,10 @@ export function computeAllPoolStandings(
     return {
       pool,
       standings: result.entries,
+      hasActivity: result.hasActivity,
       hasUnresolvedTie: result.hasUnresolvedTie,
-      winner: result.entries[0] ?? null,
-      runnerUp: result.entries[1] ?? null,
+      winner: result.hasActivity ? (result.entries[0] ?? null) : null,
+      runnerUp: result.hasActivity ? (result.entries[1] ?? null) : null,
     };
   });
 }

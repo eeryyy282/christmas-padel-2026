@@ -33,6 +33,7 @@ export interface PoolStandingEntry {
 export interface PoolStandingsResult {
   poolId: string | null;
   entries: PoolStandingEntry[];
+  hasActivity: boolean;
   hasUnresolvedTie: boolean;
   invalidMatchIds: string[];
 }
@@ -40,6 +41,7 @@ export interface PoolStandingsResult {
 export interface PoolWithStandings {
   pool: PoolRow;
   standings: PoolStandingEntry[];
+  hasActivity?: boolean;
   hasUnresolvedTie: boolean;
   winner: PoolStandingEntry | null;
   runnerUp: PoolStandingEntry | null;

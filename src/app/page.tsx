@@ -40,7 +40,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
           <div className="mt-4">
             <Link
               href="/admin"
-              className="text-sm font-medium text-accent underline-offset-4 hover:underline"
+              className="text-sm font-semibold text-court-blue underline-offset-4 hover:underline"
             >
               {copy.header.adminLink}
             </Link>

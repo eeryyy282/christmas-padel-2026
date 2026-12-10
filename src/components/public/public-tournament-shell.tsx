@@ -4,9 +4,10 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { id as copy } from '@/i18n/id';
 import { parseTabParam, type PublicTabKey } from '@/lib/public-helpers';
+import { BracketView } from './bracket-view';
 import { EventHeader } from './event-header';
+import { PoolsView } from './pools-view';
 import { RundownView } from './rundown-view';
-import { useTournament } from './tournament-provider';
 
 interface TabDefinition {
   key: PublicTabKey;
@@ -18,46 +19,6 @@ const PUBLIC_TABS: readonly TabDefinition[] = [
   { key: 'pools', label: copy.tabs.pools },
   { key: 'bracket', label: copy.tabs.knockout },
 ];
-
-function PoolsPlaceholderPanel() {
-  const { poolStandings, snapshot } = useTournament();
-
-  return (
-    <section className="rounded-md border border-border bg-surface-elevated p-6">
-      <h2 className="text-lg font-bold tracking-tight text-ink">
-        {copy.publicStates.poolsPlaceholderTitle}
-      </h2>
-      <p className="mt-2 text-sm text-ink-muted">{copy.publicStates.poolsPlaceholderDescription}</p>
-      <div className="font-scoreboard mt-4 flex flex-wrap gap-4 text-xs text-ink">
-        <span>
-          {poolStandings.length} {copy.publicStates.poolsSummaryCount}
-        </span>
-        <span aria-hidden="true">·</span>
-        <span>
-          {snapshot.teams.length} {copy.publicStates.teamsSummaryCount}
-        </span>
-      </div>
-    </section>
-  );
-}
-
-function BracketPlaceholderPanel() {
-  const { bracketState } = useTournament();
-
-  return (
-    <section className="rounded-md border border-border bg-surface-elevated p-6">
-      <h2 className="text-lg font-bold tracking-tight text-ink">
-        {copy.publicStates.bracketPlaceholderTitle}
-      </h2>
-      <p className="mt-2 text-sm text-ink-muted">
-        {copy.publicStates.bracketPlaceholderDescription}
-      </p>
-      <div className="font-scoreboard mt-4 text-xs text-ink">
-        {bracketState.orderedMatches.length} {copy.publicStates.knockoutSummaryCount}
-      </div>
-    </section>
-  );
-}
 
 interface PublicTournamentShellProps {
   initialTab: PublicTabKey;
@@ -137,8 +98,8 @@ export function PublicTournamentShell({ initialTab }: PublicTournamentShellProps
                   tabIndex={isSelected ? 0 : -1}
                   onClick={() => handleSelectTab(tab.key, index)}
                   onKeyDown={(event) => handleTabKeyDown(event, index)}
-                  className={`public-tab flex-none py-3.5 text-sm font-semibold transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent ${
-                    isSelected ? 'text-accent' : 'text-ink-muted hover:text-ink'
+                  className={`public-tab flex-none py-3.5 text-sm font-semibold transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-court-blue ${
+                    isSelected ? 'text-court-navy' : 'text-ink-muted hover:text-court-navy'
                   }`}
                 >
                   {tab.label}
@@ -155,11 +116,11 @@ export function PublicTournamentShell({ initialTab }: PublicTournamentShellProps
         </div>
 
         <div role="tabpanel" aria-labelledby="public-tab-pools" hidden={activeTab !== 'pools'}>
-          {activeTab === 'pools' ? <PoolsPlaceholderPanel /> : null}
+          {activeTab === 'pools' ? <PoolsView /> : null}
         </div>
 
         <div role="tabpanel" aria-labelledby="public-tab-bracket" hidden={activeTab !== 'bracket'}>
-          {activeTab === 'bracket' ? <BracketPlaceholderPanel /> : null}
+          {activeTab === 'bracket' ? <BracketView /> : null}
         </div>
       </main>
     </div>

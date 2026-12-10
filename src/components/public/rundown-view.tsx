@@ -20,28 +20,26 @@ const FILTER_OPTIONS: readonly { key: RundownFilterKey; label: string }[] = [
 const STATUS_BADGE_STYLES: Record<RundownStatus, { label: string; className: string }> = {
   ongoing: {
     label: copy.rundown.status.ongoing,
-    className: 'bg-accent text-white',
+    className: 'bg-optic-lime font-bold text-court-navy',
   },
   pending: {
     label: copy.rundown.status.pending,
-    className: 'bg-surface-muted text-ink-muted',
+    className: 'bg-surface-muted font-medium text-ink-muted',
   },
   completed: {
     label: copy.rundown.status.completed,
-    className: 'bg-surface-muted text-success',
+    className: 'bg-emerald-50 font-semibold text-success border border-emerald-200',
   },
   delayed: {
     label: copy.rundown.status.delayed,
-    className: 'bg-surface-muted text-warning',
+    className: 'bg-amber-50 font-semibold text-warning border border-amber-200',
   },
 };
 
 function StatusBadge({ status }: { status: RundownStatus }) {
   const style = STATUS_BADGE_STYLES[status];
   return (
-    <span
-      className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-medium ${style.className}`}
-    >
+    <span className={`inline-flex items-center rounded px-2 py-0.5 text-xs ${style.className}`}>
       {style.label}
     </span>
   );
@@ -67,7 +65,7 @@ export function RundownView() {
         <div
           role="group"
           aria-label={copy.rundown.filterLabel}
-          className="flex items-center gap-1 overflow-x-auto pb-0.5"
+          className="flex items-center gap-1.5 overflow-x-auto pb-0.5"
         >
           {FILTER_OPTIONS.map((option) => {
             const isActive = activeFilter === option.key;
@@ -77,10 +75,10 @@ export function RundownView() {
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => setActiveFilter(option.key)}
-                className={`flex-none rounded px-3 py-1.5 text-xs font-medium transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                className={`flex-none rounded px-3 py-1.5 text-xs font-semibold transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-court-blue ${
                   isActive
-                    ? 'bg-ink text-white'
-                    : 'border border-border bg-surface-elevated text-ink-muted hover:text-ink'
+                    ? 'bg-court-navy text-white'
+                    : 'border border-border bg-surface-elevated text-ink-muted hover:border-court-navy/40 hover:text-ink'
                 }`}
               >
                 {option.label}
@@ -109,7 +107,7 @@ export function RundownView() {
                   key={item.id}
                   className={`rounded-md border border-border p-4 transition-colors duration-150 ease-out ${
                     isOngoing
-                      ? 'border-l-4 border-l-accent bg-accent-subtle/35'
+                      ? 'border-l-4 border-l-court-navy bg-slate-100/80'
                       : 'bg-surface-elevated'
                   }`}
                 >
@@ -138,7 +136,7 @@ export function RundownView() {
                     </p>
                   ) : null}
 
-                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border pt-2 text-xs text-ink-muted">
+                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border-subtle pt-2 text-xs text-ink-muted">
                     {item.area_court ? (
                       <span>
                         <span className="font-medium text-ink">{copy.rundown.columns.area}:</span>{' '}
@@ -157,17 +155,17 @@ export function RundownView() {
             })}
           </ol>
 
-          {/* Desktop (>= md): Semantic accessible data table */}
+          {/* Desktop (>= md): Semantic accessible data table with Deep Court Navy header */}
           <div
             tabIndex={0}
             role="region"
             aria-labelledby={headingId}
-            className="hidden overflow-x-auto rounded-md border border-border bg-surface-elevated md:block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="hidden overflow-x-auto rounded-md border border-border bg-surface-elevated md:block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-court-blue"
           >
             <table className="w-full border-collapse text-left text-sm">
               <caption className="sr-only">{copy.rundown.tableCaption}</caption>
               <thead>
-                <tr className="border-b border-border bg-surface-muted/70 text-xs font-semibold text-ink-muted">
+                <tr className="bg-court-navy text-xs font-semibold text-slate-100">
                   <th scope="col" className="w-48 px-4 py-3">
                     {copy.rundown.columns.time}
                   </th>
@@ -185,7 +183,7 @@ export function RundownView() {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="divide-y divide-border-subtle">
                 {filteredItems.map((item) => {
                   const isOngoing = item.status === 'ongoing';
                   return (
@@ -193,14 +191,14 @@ export function RundownView() {
                       key={item.id}
                       className={`align-top transition-colors duration-150 ease-out ${
                         isOngoing
-                          ? 'bg-accent-subtle/35'
-                          : 'bg-surface-elevated hover:bg-surface/60'
+                          ? 'bg-slate-100/80'
+                          : 'bg-surface-elevated hover:bg-surface-subtle'
                       }`}
                     >
                       <th
                         scope="row"
                         className={`px-4 py-3 font-normal ${
-                          isOngoing ? 'border-l-4 border-l-accent pl-3' : ''
+                          isOngoing ? 'border-l-4 border-l-court-navy pl-3' : ''
                         }`}
                       >
                         <div className="font-scoreboard font-semibold text-ink">
