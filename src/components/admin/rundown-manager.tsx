@@ -35,6 +35,7 @@ import {
   updateRundownStatusAction,
   upsertRundownItemAction,
 } from '@/lib/actions/rundown';
+import { useAdminToast } from './admin-toast';
 import { computeDurationMinutes, stepMinuteInTimeHm } from '@/lib/date-time-helpers';
 import {
   classifyRundownPhase,
@@ -132,6 +133,7 @@ interface RundownManagerProps {
 export function RundownManager({ tournamentId, eventDate, initialItems }: RundownManagerProps) {
   const router = useRouter();
   const baseId = useId();
+  const { notify } = useAdminToast();
   const [isMutating, startMutation] = useTransition();
   const [isModalSaving, startModalSave] = useTransition();
   const [isDeleting, startDelete] = useTransition();
@@ -253,11 +255,14 @@ export function RundownManager({ tournamentId, eventDate, initialItems }: Rundow
 
       if (!result.ok) {
         setItems(previousSnapshot);
-        setBanner({ type: 'error', message: result.error || copy.errors.networkRollback });
+        const message = result.error || copy.errors.networkRollback;
+        setBanner({ type: 'error', message });
+        notify({ tone: 'error', message });
         return;
       }
 
       setBanner({ type: 'success', message: copy.admin.rundown.statusUpdatedSuccess });
+      notify({ tone: 'success', message: copy.admin.rundown.statusUpdatedSuccess });
       router.refresh();
     });
   };
@@ -284,6 +289,7 @@ export function RundownManager({ tournamentId, eventDate, initialItems }: Rundow
       if (!result.ok) {
         setModalError(result.error);
         setModalFieldErrors(result.fieldErrors ?? {});
+        notify({ tone: 'error', message: result.error });
         return;
       }
 
@@ -300,6 +306,7 @@ export function RundownManager({ tournamentId, eventDate, initialItems }: Rundow
 
       closeSessionModal();
       setBanner({ type: 'success', message: copy.admin.rundown.sessionSavedSuccess });
+      notify({ tone: 'success', message: copy.admin.rundown.sessionSavedSuccess });
       router.refresh();
     });
   };
@@ -318,6 +325,7 @@ export function RundownManager({ tournamentId, eventDate, initialItems }: Rundow
         setItems(previousSnapshot);
         closeDeleteModal();
         setBanner({ type: 'error', message: result.error });
+        notify({ tone: 'error', message: result.error });
         return;
       }
 
@@ -329,6 +337,7 @@ export function RundownManager({ tournamentId, eventDate, initialItems }: Rundow
       );
       closeDeleteModal();
       setBanner({ type: 'success', message: copy.admin.rundown.deleteSuccess });
+      notify({ tone: 'success', message: copy.admin.rundown.deleteSuccess });
       router.refresh();
     });
   };

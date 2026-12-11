@@ -231,6 +231,48 @@ dialog::backdrop {
   animation: timeline-flow 2s ease-in-out infinite;
 }
 
+@keyframes skeleton-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.skeleton-shimmer,
+.skeleton-shimmer-dark {
+  position: relative;
+  overflow: hidden;
+}
+
+.skeleton-shimmer::after,
+.skeleton-shimmer-dark::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  animation: skeleton-sweep 1.65s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.skeleton-shimmer::after {
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.65) 50%,
+    transparent 100%
+  );
+}
+
+.skeleton-shimmer-dark::after {
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(245, 196, 81, 0.14) 50%,
+    transparent 100%
+  );
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -252,5 +294,11 @@ dialog::backdrop {
   .animate-rally-impact,
   .animate-timeline-flow {
     animation: none !important;
+  }
+
+  .skeleton-shimmer::after,
+  .skeleton-shimmer-dark::after {
+    animation: none !important;
+    display: none !important;
   }
 }

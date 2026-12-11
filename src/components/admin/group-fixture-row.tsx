@@ -8,7 +8,13 @@ import { id as copy } from '@/i18n/id';
 import { saveMatchScoreAction } from '@/lib/actions/matches';
 import { resolveMatchTeamDisplay } from '@/lib/public-helpers';
 import type { MatchRow, MatchStatus, TeamRow } from '@/lib/supabase/types';
-import { ADMIN_INPUT_CLASS, ADMIN_PRIMARY_BUTTON_CLASS } from './admin-dialog';
+import {
+  ADMIN_INPUT_CLASS,
+  ADMIN_PRIMARY_BUTTON_CLASS,
+  ADMIN_SECONDARY_BUTTON_CLASS,
+  AdminDialog,
+} from './admin-dialog';
+import { useAdminToast } from './admin-toast';
 import {
   InlineFeedback,
   MATCH_STATUS_OPTIONS,
@@ -24,8 +30,37 @@ interface GroupFixtureRowProps {
   onSaved: (match: MatchRow) => void;
 }
 
+interface PendingScoreConfirmation {
+  mode: 'walkover' | 'overwrite';
+  scoreA: number | null;
+  scoreB: number | null;
+  status: MatchStatus;
+  courtName: string | null;
+  winnerTeamId: string | null;
+  previousSummary: string;
+  nextSummary: string;
+  walkoverWinnerName: string | null;
+}
+
+function summarizeMatchResult(
+  status: MatchStatus,
+  scoreA: number | null,
+  scoreB: number | null,
+  winnerName: string | null,
+): string {
+  const statusLabel = copy.knockout.matchStatus[status];
+  if (status === 'walkover') {
+    return winnerName ? `${statusLabel} (${winnerName})` : statusLabel;
+  }
+  if (scoreA !== null && scoreB !== null) {
+    return `${scoreA} - ${scoreB} (${statusLabel})`;
+  }
+  return statusLabel;
+}
+
 export function GroupFixtureRow({ match, teamsById, onSaved }: GroupFixtureRowProps) {
   const baseId = useId();
+  const { notify } = useAdminToast();
   const [isPending, startTransition] = useTransition();
 
   const [scoreA, setScoreA] = useState(scoreToDraft(match.score_a));
@@ -34,6 +69,7 @@ export function GroupFixtureRow({ match, teamsById, onSaved }: GroupFixtureRowPr
   const [status, setStatus] = useState<MatchStatus>(match.status);
   const [winnerId, setWinnerId] = useState(match.winner_team_id ?? '');
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<PendingScoreConfirmation | null>(null);
 
   useEffect(() => {
     setScoreA(scoreToDraft(match.score_a));
@@ -75,33 +111,103 @@ export function GroupFixtureRow({ match, teamsById, onSaved }: GroupFixtureRowPr
     return options;
   }, [match.team_a_id, match.team_b_id, teamA.name, teamB.name]);
 
-  const handleSave = () => {
+  const resolveWinnerName = (teamId: string | null): string | null => {
+    if (!teamId) {
+      return null;
+    }
+    if (teamId === match.team_a_id) {
+      return teamA.name;
+    }
+    if (teamId === match.team_b_id) {
+      return teamB.name;
+    }
+    return null;
+  };
+
+  const executeSave = (payload: {
+    scoreA: number | null;
+    scoreB: number | null;
+    status: MatchStatus;
+    courtName: string | null;
+    winnerTeamId: string | null;
+  }) => {
     setFeedback(null);
     startTransition(async () => {
       const result = await saveMatchScoreAction({
         matchId: match.id,
-        scoreA: parseScoreDraft(scoreA),
-        scoreB: parseScoreDraft(scoreB),
-        status,
-        courtName: court.trim() ? court.trim() : null,
-        winnerTeamId: status === 'walkover' && winnerId ? winnerId : null,
+        ...payload,
       });
+
+      setPendingConfirm(null);
 
       if (!result.ok) {
         setFeedback({ type: 'error', message: result.error });
+        notify({ tone: 'error', message: result.error });
         return;
       }
 
       setFeedback({ type: 'success', message: copy.admin.matches.scoreSaved });
+      notify({ tone: 'success', message: `${match.match_code}: ${copy.admin.matches.scoreSaved}` });
       onSaved(result.data.match);
     });
+  };
+
+  const handleSave = () => {
+    setFeedback(null);
+    const parsedScoreA = parseScoreDraft(scoreA);
+    const parsedScoreB = parseScoreDraft(scoreB);
+    const resolvedWinnerId = status === 'walkover' && winnerId ? winnerId : null;
+
+    if (status === 'walkover' && !resolvedWinnerId) {
+      const message = copy.admin.actionErrors.walkoverWinnerRequired;
+      setFeedback({ type: 'error', message });
+      notify({ tone: 'error', message });
+      return;
+    }
+
+    if (status === 'completed' && (parsedScoreA === null || parsedScoreB === null)) {
+      const message = copy.validation.completedRequiresScores;
+      setFeedback({ type: 'error', message });
+      notify({ tone: 'error', message });
+      return;
+    }
+
+    const payload = {
+      scoreA: parsedScoreA,
+      scoreB: parsedScoreB,
+      status,
+      courtName: court.trim() ? court.trim() : null,
+      winnerTeamId: resolvedWinnerId,
+    };
+
+    const isWalkoverDecision = status === 'walkover';
+    const isOverwritingFinalResult = match.status === 'completed' || match.status === 'walkover';
+
+    if (isWalkoverDecision || isOverwritingFinalResult) {
+      const nextWinnerName = resolveWinnerName(resolvedWinnerId);
+      setPendingConfirm({
+        mode: isWalkoverDecision ? 'walkover' : 'overwrite',
+        ...payload,
+        previousSummary: summarizeMatchResult(
+          match.status,
+          match.score_a,
+          match.score_b,
+          resolveWinnerName(match.winner_team_id),
+        ),
+        nextSummary: summarizeMatchResult(status, parsedScoreA, parsedScoreB, nextWinnerName),
+        walkoverWinnerName: nextWinnerName,
+      });
+      return;
+    }
+
+    executeSave(payload);
   };
 
   const isDecided = match.status === 'completed' || match.status === 'walkover';
 
   return (
     <li
-      className={`space-y-3 rounded-md border bg-surface-elevated p-3 ${
+      className={`space-y-3 rounded-md border bg-surface-elevated p-3.5 ${
         isDecided ? 'border-l-4 border-border border-l-court-navy' : 'border-border'
       }`}
     >
@@ -186,7 +292,7 @@ export function GroupFixtureRow({ match, teamsById, onSaved }: GroupFixtureRowPr
               type="button"
               onClick={handleSave}
               disabled={isPending}
-              className={`${ADMIN_PRIMARY_BUTTON_CLASS} w-full sm:w-auto sm:min-w-[120px]`}
+              className={`${ADMIN_PRIMARY_BUTTON_CLASS} w-full sm:w-auto sm:min-w-[132px]`}
             >
               {isPending ? (
                 <>
@@ -194,7 +300,7 @@ export function GroupFixtureRow({ match, teamsById, onSaved }: GroupFixtureRowPr
                   <span>{copy.admin.pools.savingButton}</span>
                 </>
               ) : (
-                <span>{copy.admin.matches.saveShort}</span>
+                <span>{copy.admin.matches.saveScore}</span>
               )}
             </button>
           </div>
@@ -204,7 +310,7 @@ export function GroupFixtureRow({ match, teamsById, onSaved }: GroupFixtureRowPr
               type="button"
               onClick={handleSave}
               disabled={isPending}
-              className={`${ADMIN_PRIMARY_BUTTON_CLASS} w-full sm:w-auto sm:min-w-[120px]`}
+              className={`${ADMIN_PRIMARY_BUTTON_CLASS} w-full sm:w-auto sm:min-w-[132px]`}
             >
               {isPending ? (
                 <>
@@ -212,7 +318,7 @@ export function GroupFixtureRow({ match, teamsById, onSaved }: GroupFixtureRowPr
                   <span>{copy.admin.pools.savingButton}</span>
                 </>
               ) : (
-                <span>{copy.admin.matches.saveShort}</span>
+                <span>{copy.admin.matches.saveScore}</span>
               )}
             </button>
           </div>
@@ -220,6 +326,95 @@ export function GroupFixtureRow({ match, teamsById, onSaved }: GroupFixtureRowPr
       </div>
 
       <InlineFeedback feedback={feedback} />
+
+      <AdminDialog
+        open={pendingConfirm !== null}
+        onClose={() => setPendingConfirm(null)}
+        busy={isPending}
+        tone="warning"
+        title={
+          pendingConfirm?.mode === 'walkover'
+            ? copy.admin.matches.confirmWalkoverTitle
+            : copy.admin.matches.confirmOverwriteTitle
+        }
+        footer={
+          <>
+            <button
+              type="button"
+              data-autofocus
+              onClick={() => setPendingConfirm(null)}
+              disabled={isPending}
+              className={ADMIN_SECONDARY_BUTTON_CLASS}
+            >
+              {copy.common.cancel}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (pendingConfirm) {
+                  executeSave({
+                    scoreA: pendingConfirm.scoreA,
+                    scoreB: pendingConfirm.scoreB,
+                    status: pendingConfirm.status,
+                    courtName: pendingConfirm.courtName,
+                    winnerTeamId: pendingConfirm.winnerTeamId,
+                  });
+                }
+              }}
+              disabled={isPending}
+              className={ADMIN_PRIMARY_BUTTON_CLASS}
+            >
+              {isPending ? (
+                <>
+                  <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
+                  <span>{copy.admin.matches.savingScore}</span>
+                </>
+              ) : (
+                <span>
+                  {pendingConfirm?.mode === 'walkover'
+                    ? copy.admin.matches.confirmWalkoverButton
+                    : copy.admin.matches.confirmOverwriteButton}
+                </span>
+              )}
+            </button>
+          </>
+        }
+      >
+        {pendingConfirm ? (
+          <>
+            <p className="text-sm leading-relaxed text-ink-muted">
+              {pendingConfirm.mode === 'walkover'
+                ? copy.admin.matches.confirmWalkoverMessage
+                : copy.admin.matches.confirmOverwriteMessage}
+            </p>
+            <div className="space-y-1.5 rounded border border-border-subtle bg-surface-subtle px-3 py-2.5 text-xs">
+              <div className="font-bold text-ink">
+                {match.match_code} · {teamA.name} {copy.common.vs} {teamB.name}
+              </div>
+              {pendingConfirm.mode === 'walkover' && pendingConfirm.walkoverWinnerName ? (
+                <div className="font-semibold text-berry">
+                  {formatMessage(copy.admin.matches.confirmWalkoverWinnerLine, {
+                    winner: pendingConfirm.walkoverWinnerName,
+                  })}
+                </div>
+              ) : (
+                <>
+                  <div className="text-ink-muted">
+                    {formatMessage(copy.admin.matches.confirmOverwritePreviousLine, {
+                      summary: pendingConfirm.previousSummary,
+                    })}
+                  </div>
+                  <div className="font-semibold text-ink">
+                    {formatMessage(copy.admin.matches.confirmOverwriteNextLine, {
+                      summary: pendingConfirm.nextSummary,
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
+          </>
+        ) : null}
+      </AdminDialog>
     </li>
   );
 }

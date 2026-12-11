@@ -96,7 +96,7 @@ export function BracketMatchCard({
           ? isWinner
             ? copy.pools.columns.wins
             : copy.pools.columns.losses
-          : '—';
+          : '-';
 
     return (
       <div

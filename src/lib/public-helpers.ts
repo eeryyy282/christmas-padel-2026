@@ -13,7 +13,7 @@ import type {
 } from '@/lib/tournament-engine';
 
 export type PublicTabKey = 'rundown' | 'pools' | 'bracket' | 'rules';
-export type AdminTabKey = 'rundown' | 'pools' | 'knockout' | 'settings';
+export type AdminTabKey = 'rundown' | 'pools' | 'scores' | 'knockout' | 'settings';
 export type RundownFilterKey = 'all' | 'ongoing' | 'pending' | 'completed';
 export type BracketMobileStageKey = 'qf' | 'sf' | 'final';
 export type RundownPhaseCategory = 'agenda' | 'group' | 'knockout' | 'final';
@@ -40,6 +40,11 @@ export interface PoolSearchFilterResult {
 export interface ActiveRundownSelection {
   item: EffectiveRundownItem;
   mode: 'ongoing' | 'upcoming';
+}
+
+export interface TeamDisplayLines {
+  primaryName: string;
+  secondaryPlayers: string | null;
 }
 
 export interface ResolvedTeamDisplay {
@@ -141,6 +146,7 @@ export function parseAdminTabParam(raw: string | string[] | null | undefined): A
   if (
     normalized === 'rundown' ||
     normalized === 'pools' ||
+    normalized === 'scores' ||
     normalized === 'knockout' ||
     normalized === 'settings'
   ) {
@@ -541,6 +547,44 @@ export function formatPlayerPairSubtitle(
   return null;
 }
 
+function normalizeTeamComparisonKey(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[/&+\-,|]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function resolveTeamDisplayLines(team: {
+  display_name?: string | null;
+  player_1_name?: string | null;
+  player_2_name?: string | null;
+}): TeamDisplayLines {
+  const p1 = team.player_1_name?.trim() ?? '';
+  const p2 = team.player_2_name?.trim() ?? '';
+  const playersText = [p1, p2].filter((s) => s.length > 0).join(' / ');
+  const reversedPlayersText = p1 && p2 ? `${p2} / ${p1}` : playersText;
+  const rawDisplay = team.display_name?.trim() ?? '';
+
+  if (!rawDisplay) {
+    return { primaryName: playersText, secondaryPlayers: null };
+  }
+
+  if (!playersText) {
+    return { primaryName: rawDisplay, secondaryPlayers: null };
+  }
+
+  const normDisplay = normalizeTeamComparisonKey(rawDisplay);
+  const normForward = normalizeTeamComparisonKey(playersText);
+  const normReverse = normalizeTeamComparisonKey(reversedPlayersText);
+
+  if (normDisplay === normForward || normDisplay === normReverse) {
+    return { primaryName: rawDisplay, secondaryPlayers: null };
+  }
+
+  return { primaryName: rawDisplay, secondaryPlayers: playersText };
+}
+
 export function formatSignedDiff(diff: number): string {
   if (diff > 0) {
     return `+${diff}`;
@@ -569,9 +613,10 @@ export function resolveMatchTeamDisplay(
   if (teamId) {
     const team = teamsById.get(teamId);
     if (team) {
+      const lines = resolveTeamDisplayLines(team);
       return {
-        name: team.display_name,
-        subtitle: formatPlayerPairSubtitle(team.player_1_name, team.player_2_name),
+        name: lines.primaryName || fallbackLabel,
+        subtitle: lines.secondaryPlayers,
         isPlaceholder: false,
       };
     }

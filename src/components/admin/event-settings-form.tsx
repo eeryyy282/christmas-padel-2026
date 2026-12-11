@@ -15,9 +15,16 @@ import {
 } from '@/lib/date-time-helpers';
 import { DEFAULT_RULES_ANNOUNCEMENT, parseRulesConfig } from '@/lib/public-helpers';
 import type { TournamentRow } from '@/lib/supabase/types';
+import {
+  ADMIN_PRIMARY_BUTTON_CLASS,
+  ADMIN_SECONDARY_BUTTON_CLASS,
+  AdminDialog,
+} from './admin-dialog';
+import { useAdminToast } from './admin-toast';
 
 interface EventSettingsFormProps {
   tournament: TournamentRow;
+  hasActiveOrCompletedMatches?: boolean;
 }
 
 const UNIFORM_INPUT_CLASS =
@@ -26,14 +33,21 @@ const UNIFORM_INPUT_CLASS =
 const UNIFORM_TEXTAREA_CLASS =
   'w-full rounded border border-border bg-surface-elevated px-3 py-2.5 text-sm leading-relaxed text-ink transition-colors duration-150 ease-out hover:border-pine/45 focus-visible:border-court-blue focus-visible:outline-2 focus-visible:outline-court-blue';
 
-export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
+export function EventSettingsForm({
+  tournament,
+  hasActiveOrCompletedMatches = false,
+}: EventSettingsFormProps) {
   const router = useRouter();
+  const { notify } = useAdminToast();
   const [isPending, startTransition] = useTransition();
   const baseId = useId();
   const announcementPanelId = useId();
 
   const initialRules = parseRulesConfig(tournament.rules_config);
   const initialParsedRange = parseWibTimeRangeLabel(tournament.time_range_label);
+
+  const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
 
   const [title, setTitle] = useState(tournament.title);
   const [venue, setVenue] = useState(tournament.venue);
@@ -110,6 +124,14 @@ export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
     clearFieldError('time_range_label');
   };
 
+  const hasRaceToChanged =
+    Number(groupRaceTo) !== initialRules.group_race_to ||
+    Number(qfRaceTo) !== initialRules.qf_race_to ||
+    Number(sfRaceTo) !== initialRules.sf_race_to ||
+    Number(thirdPlaceRaceTo) !== initialRules.third_place_race_to ||
+    Number(finalRaceTo) !== initialRules.final_race_to ||
+    goldenPoint !== initialRules.golden_point;
+
   const handleResetAnnouncementDefaults = () => {
     setCategoryLabel(DEFAULT_RULES_ANNOUNCEMENT.categoryLabel);
     setArrivalMinutes(String(DEFAULT_RULES_ANNOUNCEMENT.arrivalMinutes));
@@ -122,19 +144,11 @@ export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
     setWoCallRule(DEFAULT_RULES_ANNOUNCEMENT.woCallRule);
     setScheduleComplianceRule(DEFAULT_RULES_ANNOUNCEMENT.scheduleComplianceRule);
     setRefereeFinalRule(DEFAULT_RULES_ANNOUNCEMENT.refereeFinalRule);
+    setConfirmResetOpen(false);
+    notify({ tone: 'warning', message: copy.admin.settings.resetDefaultsToast });
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setFeedback(null);
-    setFieldErrors({});
-
-    if (!isTimeRangeValid) {
-      setFieldErrors({ time_range_label: copy.validation.endMustBeAfterStart });
-      setFeedback({ type: 'error', message: copy.validation.endMustBeAfterStart });
-      return;
-    }
-
+  const executeSaveSettings = () => {
     const payload = {
       id: tournament.id,
       title,
@@ -169,6 +183,7 @@ export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
 
     startTransition(async () => {
       const result = await updateTournamentSettingsAction(payload);
+      setConfirmSaveOpen(false);
       if (!result.ok) {
         const nextErrors = result.fieldErrors ?? {};
         if (Object.keys(nextErrors).some((key) => key.startsWith('rules_config.announcement.'))) {
@@ -176,12 +191,29 @@ export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
         }
         setFeedback({ type: 'error', message: result.error });
         setFieldErrors(nextErrors);
+        notify({ tone: 'error', message: result.error });
         return;
       }
 
       setFeedback({ type: 'success', message: copy.admin.settings.savedSuccess });
+      notify({ tone: 'success', message: copy.admin.settings.savedSuccess });
       router.refresh();
     });
+  };
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setFeedback(null);
+    setFieldErrors({});
+
+    if (!isTimeRangeValid) {
+      setFieldErrors({ time_range_label: copy.validation.endMustBeAfterStart });
+      setFeedback({ type: 'error', message: copy.validation.endMustBeAfterStart });
+      notify({ tone: 'error', message: copy.validation.endMustBeAfterStart });
+      return;
+    }
+
+    setConfirmSaveOpen(true);
   };
 
   const raceFields = [
@@ -637,7 +669,7 @@ export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
                     </p>
                     <button
                       type="button"
-                      onClick={handleResetAnnouncementDefaults}
+                      onClick={() => setConfirmResetOpen(true)}
                       className="inline-flex h-9 shrink-0 items-center gap-1.5 self-start rounded border border-border bg-surface-subtle px-3 text-xs font-semibold text-ink transition-colors hover:border-pine/45 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-court-blue sm:self-auto"
                     >
                       <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />
@@ -769,6 +801,81 @@ export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
           </button>
         </div>
       </form>
+
+      <AdminDialog
+        open={confirmSaveOpen}
+        onClose={() => setConfirmSaveOpen(false)}
+        busy={isPending}
+        tone={hasRaceToChanged && hasActiveOrCompletedMatches ? 'warning' : 'default'}
+        title={copy.admin.settings.confirmSaveTitle}
+        footer={
+          <>
+            <button
+              type="button"
+              data-autofocus
+              onClick={() => setConfirmSaveOpen(false)}
+              disabled={isPending}
+              className={ADMIN_SECONDARY_BUTTON_CLASS}
+            >
+              {copy.common.cancel}
+            </button>
+            <button
+              type="button"
+              onClick={executeSaveSettings}
+              disabled={isPending}
+              className={ADMIN_PRIMARY_BUTTON_CLASS}
+            >
+              {isPending ? (
+                <>
+                  <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
+                  <span>{copy.admin.settings.savingButton}</span>
+                </>
+              ) : (
+                <span>{copy.admin.settings.confirmSaveButton}</span>
+              )}
+            </button>
+          </>
+        }
+      >
+        <p className="text-sm leading-relaxed text-ink-muted">
+          {copy.admin.settings.confirmSaveMessage}
+        </p>
+        {hasRaceToChanged && hasActiveOrCompletedMatches ? (
+          <div className="rounded border border-amber-300 border-l-4 border-l-warning bg-amber-50 px-3 py-2.5 text-xs font-medium leading-relaxed text-amber-900">
+            {copy.admin.settings.confirmSaveRaceChangedWarning}
+          </div>
+        ) : null}
+      </AdminDialog>
+
+      <AdminDialog
+        open={confirmResetOpen}
+        onClose={() => setConfirmResetOpen(false)}
+        tone="warning"
+        title={copy.admin.settings.resetDefaultsConfirmTitle}
+        footer={
+          <>
+            <button
+              type="button"
+              data-autofocus
+              onClick={() => setConfirmResetOpen(false)}
+              className={ADMIN_SECONDARY_BUTTON_CLASS}
+            >
+              {copy.common.cancel}
+            </button>
+            <button
+              type="button"
+              onClick={handleResetAnnouncementDefaults}
+              className={ADMIN_PRIMARY_BUTTON_CLASS}
+            >
+              {copy.admin.settings.resetDefaultsConfirmButton}
+            </button>
+          </>
+        }
+      >
+        <p className="text-sm leading-relaxed text-ink-muted">
+          {copy.admin.settings.resetDefaultsConfirmMessage}
+        </p>
+      </AdminDialog>
     </section>
   );
 }

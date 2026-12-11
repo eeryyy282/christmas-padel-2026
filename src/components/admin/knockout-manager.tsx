@@ -11,6 +11,7 @@ import {
   saveMatchScoreAction,
   syncQualifiersToBracketAction,
 } from '@/lib/actions/matches';
+import { resolveTeamDisplayLines } from '@/lib/public-helpers';
 import type { TournamentSnapshot } from '@/lib/queries/tournament-shared';
 import type { MatchRow, TeamRow } from '@/lib/supabase/types';
 import {
@@ -19,11 +20,13 @@ import {
   type KnockoutMatchCode,
 } from '@/lib/tournament-engine';
 import {
+  ADMIN_DANGER_BUTTON_CLASS,
   ADMIN_INPUT_CLASS,
   ADMIN_PRIMARY_BUTTON_CLASS,
   ADMIN_SECONDARY_BUTTON_CLASS,
   AdminDialog,
 } from './admin-dialog';
+import { useAdminToast } from './admin-toast';
 import { KnockoutMatchCard, type KnockoutScorePayload } from './knockout-match-card';
 import { InlineFeedback, type FeedbackState } from './scoreboard-controls';
 
@@ -63,10 +66,12 @@ const KNOCKOUT_STAGES = new Set(['qf', 'sf', 'third_place', 'final']);
 export function KnockoutManager({ snapshot }: KnockoutManagerProps) {
   const router = useRouter();
   const baseId = useId();
+  const { notify } = useAdminToast();
   const tournamentId = snapshot.tournament.id;
 
   const [matches, setMatches] = useState<MatchRow[]>(snapshot.matches);
   const [overwriteLocked, setOverwriteLocked] = useState(false);
+  const [confirmForceSync, setConfirmForceSync] = useState(false);
   const [syncSummary, setSyncSummary] = useState<SyncSummary | null>(null);
   const [banner, setBanner] = useState<FeedbackState | null>(null);
   const [conflict, setConflict] = useState<ConflictState | null>(null);
@@ -112,15 +117,20 @@ export function KnockoutManager({ snapshot }: KnockoutManagerProps) {
     () => [
       { value: '', label: copy.admin.knockout.noTeamOption },
       ...[...snapshot.teams]
-        .sort((a, b) => a.display_name.localeCompare(b.display_name))
-        .map((team) => {
+        .map((team) => ({ team, lines: resolveTeamDisplayLines(team) }))
+        .sort((a, b) => a.lines.primaryName.localeCompare(b.lines.primaryName))
+        .map(({ team, lines }) => {
           const poolCode = team.pool_id ? poolCodeById.get(team.pool_id) : undefined;
+          const poolLabel = poolCode
+            ? formatMessage(copy.admin.knockout.poolOptionDescription, { code: poolCode })
+            : undefined;
+          const descriptionParts = [poolLabel, lines.secondaryPlayers].filter(
+            (part): part is string => Boolean(part),
+          );
           return {
             value: team.id,
-            label: team.display_name,
-            description: poolCode
-              ? formatMessage(copy.admin.knockout.poolOptionDescription, { code: poolCode })
-              : undefined,
+            label: lines.primaryName,
+            description: descriptionParts.length > 0 ? descriptionParts.join(' · ') : undefined,
           };
         }),
     ],
@@ -152,16 +162,19 @@ export function KnockoutManager({ snapshot }: KnockoutManagerProps) {
             lockedCodes: result.lockedMatchCodes ?? [],
             scorePayload: payload,
           });
+          notify({ tone: 'warning', message: result.error });
           return null;
         }
+        notify({ tone: 'error', message: result.error });
         return { type: 'error', message: result.error };
       }
 
       applySavedMatch(result.data.match);
       router.refresh();
+      notify({ tone: 'success', message: `${match.label}: ${copy.admin.matches.scoreSaved}` });
       return { type: 'success', message: copy.admin.matches.scoreSaved };
     },
-    [applySavedMatch, router],
+    [applySavedMatch, notify, router],
   );
 
   const handleSaveScore = useCallback(
@@ -169,25 +182,27 @@ export function KnockoutManager({ snapshot }: KnockoutManagerProps) {
     [runScoreSave],
   );
 
-  const handleSync = () => {
+  const executeSync = () => {
     setSyncSummary(null);
     startSync(async () => {
       const result = await syncQualifiersToBracketAction({ tournamentId, overwriteLocked });
+      setConfirmForceSync(false);
 
       if (!result.ok) {
         setSyncSummary({ type: 'error', lines: [result.error] });
+        notify({ tone: 'error', message: result.error });
         return;
       }
 
       const { updatedCodes, skippedLockedCodes, pendingPoolCodes } = result.data;
       const lines: string[] = [];
-      lines.push(
+      const primaryLine =
         updatedCodes.length > 0
           ? formatMessage(copy.admin.knockout.syncSummaryUpdated, {
               codes: updatedCodes.join(', '),
             })
-          : copy.admin.knockout.syncSummaryNone,
-      );
+          : copy.admin.knockout.syncSummaryNone;
+      lines.push(primaryLine);
       if (skippedLockedCodes.length > 0) {
         lines.push(
           formatMessage(copy.admin.knockout.syncSummarySkipped, {
@@ -204,8 +219,17 @@ export function KnockoutManager({ snapshot }: KnockoutManagerProps) {
       }
 
       setSyncSummary({ type: 'success', lines });
+      notify({ tone: 'success', message: primaryLine });
       router.refresh();
     });
+  };
+
+  const handleSync = () => {
+    if (overwriteLocked) {
+      setConfirmForceSync(true);
+      return;
+    }
+    executeSync();
   };
 
   const openOverride = (match: MatchRow) => {
@@ -260,16 +284,19 @@ export function KnockoutManager({ snapshot }: KnockoutManagerProps) {
             affectedCodes: result.affectedMatchCodes ?? [],
             lockedCodes: result.lockedMatchCodes ?? [],
           });
+          notify({ tone: 'warning', message: result.error });
           return;
         }
         setOverrideError(result.error);
         setOverrideFieldErrors(result.fieldErrors ?? {});
+        notify({ tone: 'error', message: result.error });
         return;
       }
 
       applySavedMatch(result.data.match);
       closeOverride();
       setBanner({ type: 'success', message: copy.admin.knockout.overrideSaved });
+      notify({ tone: 'success', message: copy.admin.knockout.overrideSaved });
       router.refresh();
     });
   };
@@ -303,12 +330,14 @@ export function KnockoutManager({ snapshot }: KnockoutManagerProps) {
         if (!result.ok) {
           setOverrideError(result.error);
           setOverrideFieldErrors(result.fieldErrors ?? {});
+          notify({ tone: 'error', message: result.error });
           return;
         }
 
         applySavedMatch(result.data.match);
         closeOverride();
         setBanner({ type: 'success', message: copy.admin.knockout.overrideSaved });
+        notify({ tone: 'success', message: copy.admin.knockout.overrideSaved });
         router.refresh();
       }
     });
@@ -324,7 +353,7 @@ export function KnockoutManager({ snapshot }: KnockoutManagerProps) {
     for (const teamId of [overrideForm.teamA, overrideForm.teamB]) {
       const team = teamId ? teamsById.get(teamId) : undefined;
       if (team && !options.some((option) => option.value === team.id)) {
-        options.push({ value: team.id, label: team.display_name });
+        options.push({ value: team.id, label: resolveTeamDisplayLines(team).primaryName });
       }
     }
     return options;
@@ -650,6 +679,46 @@ export function KnockoutManager({ snapshot }: KnockoutManagerProps) {
             </div>
           </>
         ) : null}
+      </AdminDialog>
+
+      <AdminDialog
+        open={confirmForceSync}
+        onClose={() => setConfirmForceSync(false)}
+        busy={isSyncing}
+        tone="danger"
+        title={copy.admin.knockout.forceSyncConfirmTitle}
+        footer={
+          <>
+            <button
+              type="button"
+              data-autofocus
+              onClick={() => setConfirmForceSync(false)}
+              disabled={isSyncing}
+              className={ADMIN_SECONDARY_BUTTON_CLASS}
+            >
+              {copy.common.cancel}
+            </button>
+            <button
+              type="button"
+              onClick={executeSync}
+              disabled={isSyncing}
+              className={ADMIN_DANGER_BUTTON_CLASS}
+            >
+              {isSyncing ? (
+                <>
+                  <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
+                  <span>{copy.admin.knockout.syncing}</span>
+                </>
+              ) : (
+                <span>{copy.admin.knockout.forceSyncConfirmButton}</span>
+              )}
+            </button>
+          </>
+        }
+      >
+        <p className="text-sm leading-relaxed text-ink-muted">
+          {copy.admin.knockout.forceSyncConfirmMessage}
+        </p>
       </AdminDialog>
 
       <AdminDialog

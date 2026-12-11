@@ -38,6 +38,15 @@ export const id = {
     tbd: 'Menunggu Hasil',
   },
 
+  loadingStates: {
+    publicPortal: 'Memuat data turnamen...',
+    publicSubtitle: 'Menyiapkan jadwal pertandingan, klasemen pool, dan bagan 8 besar',
+    adminPanel: 'Memuat Panel Admin...',
+    adminSubtitle: 'Menyiapkan kontrol jadwal, pool, dan papan skor wasit',
+    adminLogin: 'Menyiapkan halaman masuk...',
+    adminLoginSubtitle: 'Memeriksa sesi autentikasi panitia turnamen',
+  },
+
   foundation: {
     statusLabel: 'Fondasi Aplikasi Siap',
     subtitle: 'Portal publik dan panel admin akan tersedia pada tahap berikutnya.',
@@ -395,9 +404,13 @@ export const id = {
       ariaLabel: 'Navigasi panel admin',
       rundown: 'Jadwal',
       poolsAndTeams: 'Pool & Tim',
+      groupScores: 'Skor Grup',
       knockout: 'Knockout',
       settings: 'Pengaturan',
       publicPortal: 'Buka Portal Publik',
+    },
+    toast: {
+      closeAria: 'Tutup notifikasi',
     },
     placeholders: {
       noActiveTournamentTitle: 'Belum Ada Turnamen Aktif di Database',
@@ -446,6 +459,18 @@ export const id = {
       saveButton: 'Simpan Pengaturan',
       savingButton: 'Menyimpan...',
       savedSuccess: 'Pengaturan turnamen dan peraturan resmi berhasil disimpan ke portal publik.',
+      confirmSaveTitle: 'Simpan Pengaturan Turnamen?',
+      confirmSaveMessage:
+        'Perubahan informasi acara dan teks peraturan resmi akan langsung diterapkan pada portal publik.',
+      confirmSaveRaceChangedWarning:
+        'Perhatian: Sebagian pertandingan sudah berjalan atau memiliki skor. Mengubah konfigurasi Race-To akan memperbarui aturan turnamen dan laga baru, tanpa mengubah target poin pada laga yang sudah dibuat.',
+      confirmSaveButton: 'Ya, Simpan Pengaturan',
+      resetDefaultsConfirmTitle: 'Kembalikan Teks Peraturan Standar?',
+      resetDefaultsConfirmMessage:
+        'Seluruh teks pengumuman peraturan pada formulir akan dikembalikan ke naskah standar panitia. Tekan Simpan Pengaturan setelahnya untuk menerbitkan perubahan.',
+      resetDefaultsConfirmButton: 'Ya, Kembalikan Standar',
+      resetDefaultsToast:
+        'Teks pengumuman dikembalikan ke standar panitia. Tekan Simpan Pengaturan untuk menerbitkan.',
     },
     rundown: {
       heading: 'Kelola Jadwal Sesi (Rundown)',
@@ -494,9 +519,9 @@ export const id = {
       deletingButton: 'Menghapus...',
     },
     pools: {
-      heading: 'Kelola Pool, Tim & Skor Grup',
+      heading: 'Kelola Pool & Pasangan',
       subheading:
-        'Atur pool, pasangan, jadwal round-robin, dan skor fase grup. Klasemen dihitung otomatis berdasarkan Kemenangan, Head-to-Head, dan Persentase Game (%).',
+        'Atur pembagian pool, daftar pasangan pemain, pembuatan jadwal round-robin, dan penyesuaian klasemen manual.',
       addPool: 'Tambah Pool',
       addTeam: 'Tambah Tim / Pasangan',
       generateFixtures: 'Buat Jadwal Round-Robin',
@@ -516,6 +541,7 @@ export const id = {
       deletePoolAria: 'Hapus pool',
       teamsHeading: 'Pasangan & Klasemen',
       fixturesHeading: 'Skor Laga Grup',
+      openPoolScoresButton: 'Isi Skor Pool Ini',
       emptyPools: 'Belum ada pool. Tambahkan pool pertama untuk mulai mengatur pasangan.',
       emptyTeams: 'Belum ada pasangan di pool ini.',
       emptyFixtures: 'Jadwal laga grup belum dibuat.',
@@ -525,7 +551,7 @@ export const id = {
       manualShortButton: 'Manual',
       manualOverrideHeading: 'Penyesuaian Klasemen Manual',
       manualDescription:
-        'Isi nilai untuk menimpa klasemen otomatis. Kosongkan semua kolom atau tekan Hapus Override Manual untuk kembali otomatis.',
+        'Isi nilai untuk menimpa klasemen otomatis. Kosongkan semua kolom atau tekan Reset ke Otomatis untuk kembali otomatis.',
       manualWinsLabel: 'Menang (W)',
       manualLossesLabel: 'Kalah (L)',
       manualGameDiffLabel: 'Selisih Game',
@@ -535,7 +561,11 @@ export const id = {
       manualSaved: 'Penyesuaian klasemen manual berhasil disimpan.',
       manualCleared: 'Override manual dihapus. Klasemen kembali dihitung otomatis.',
       saveManual: 'Simpan Penyesuaian',
-      clearManualOverride: 'Hapus Override Manual',
+      clearManualOverride: 'Reset ke Otomatis',
+      resetManualConfirmTitle: 'Reset Klasemen Manual ke Otomatis?',
+      resetManualConfirmMessage:
+        'Nilai kemenangan, kekalahan, selisih game, dan peringkat manual pasangan ini akan dihapus sehingga klasemen kembali dihitung otomatis dari skor pertandingan.',
+      resetManualConfirmButton: 'Ya, Reset ke Otomatis',
       poolModalAddTitle: 'Tambah Pool Baru',
       poolModalEditTitle: 'Ubah Pool',
       poolCodeLabel: 'Kode Pool',
@@ -546,8 +576,10 @@ export const id = {
       poolSaved: 'Pool berhasil disimpan.',
       teamModalAddTitle: 'Tambah Tim / Pasangan',
       teamModalEditTitle: 'Ubah Tim / Pasangan',
-      teamNameLabel: 'Nama Tim / Pasangan',
-      teamNameHint: 'Boleh dikosongkan jika nama Pemain 1 atau Pemain 2 sudah diisi.',
+      teamNameLabel: 'Nama Tim / Julukan (Opsional)',
+      teamNameHint:
+        'Kosongkan untuk otomatis memakai nama Pemain 1 / Pemain 2. Isi hanya jika pasangan memiliki nama tim atau klub tersendiri.',
+      teamNamePlaceholderFallback: 'Otomatis menggunakan nama Pemain 1 / Pemain 2',
       player1Label: 'Pemain 1',
       player2Label: 'Pemain 2',
       poolAssignLabel: 'Pool',
@@ -578,6 +610,25 @@ export const id = {
       teamDeleted: 'Pasangan berhasil dihapus.',
       savingButton: 'Menyimpan...',
     },
+    groupScores: {
+      heading: 'Input Skor Fase Grup',
+      subheading:
+        'Catat skor pertandingan round-robin per pool. Klasemen dan tiket 8 Besar diperbarui otomatis setiap skor disimpan.',
+      overallProgressLabel: '{done}/{total} Laga Selesai',
+      poolFilterAria: 'Filter pool untuk skor grup',
+      statusFilterAria: 'Filter status penyelesaian laga grup',
+      statusFilters: {
+        all: 'Semua',
+        pending: 'Belum Selesai',
+        completed: 'Selesai',
+      },
+      emptyNoPools:
+        'Belum ada pool terdaftar. Buat pool dan tambahkan pasangan pada tab Pool & Tim terlebih dahulu.',
+      emptyPoolFixtures: 'Jadwal laga grup untuk pool ini belum dibuat.',
+      emptyFilteredMatches:
+        'Tidak ada pertandingan di pool ini yang sesuai dengan filter status saat ini.',
+      generateQuickButton: 'Buat Jadwal Grup',
+    },
     matches: {
       saveScore: 'Simpan Skor',
       saveShort: 'Simpan',
@@ -597,6 +648,17 @@ export const id = {
       downstreamAffectedLabel: 'Pertandingan lanjutan yang terdampak',
       downstreamLockedNote: 'Slot yang dikunci wasit tetap dipertahankan: {codes}.',
       downstreamConfirmButton: 'Konfirmasi & Reset Babak Lanjutan',
+      confirmWalkoverTitle: 'Konfirmasi Keputusan Walkover (WO)?',
+      confirmWalkoverMessage:
+        'Pertandingan ini akan dicatat sebagai Walkover (WO). Pastikan batas panggilan lapangan telah terpenuhi sesuai peraturan resmi.',
+      confirmWalkoverWinnerLine: 'Pemenang WO: {winner}',
+      confirmWalkoverButton: 'Ya, Simpan Keputusan WO',
+      confirmOverwriteTitle: 'Perbarui Hasil Pertandingan Final?',
+      confirmOverwriteMessage:
+        'Pertandingan ini sebelumnya sudah berstatus selesai atau WO. Menyimpan perubahan akan memperbarui hasil resmi dan klasemen terkait.',
+      confirmOverwritePreviousLine: 'Hasil sebelumnya: {summary}',
+      confirmOverwriteNextLine: 'Hasil baru: {summary}',
+      confirmOverwriteButton: 'Ya, Perbarui Hasil',
     },
     knockout: {
       heading: 'Kelola Bagan Knockout (8 Besar)',
@@ -646,6 +708,10 @@ export const id = {
       overrideSaved: 'Override wasit berhasil disimpan.',
       saveOverride: 'Simpan Override',
       poolOptionDescription: 'Pool {code}',
+      forceSyncConfirmTitle: 'Timpa Slot yang Dikunci Wasit?',
+      forceSyncConfirmMessage:
+        'Opsi timpa slot terkunci sedang aktif. Menyinkronkan ulang akan menimpa penetapan manual Wasit Utama pada babak 8 Besar dengan hasil klasemen pool terbaru.',
+      forceSyncConfirmButton: 'Ya, Timpa & Sinkronkan',
     },
     actionErrors: {
       poolCodeTaken: 'Kode pool sudah digunakan pada turnamen ini. Gunakan kode lain.',

@@ -12,9 +12,9 @@ import {
   buildTeamsByIdMap,
   filterPoolsByTeamSearch,
   formatGamePercentage,
-  formatPlayerPairSubtitle,
   getPoolMatchesSummary,
   resolveMatchTeamDisplay,
+  resolveTeamDisplayLines,
 } from '@/lib/public-helpers';
 import type { MatchStatus, TeamRow } from '@/lib/supabase/types';
 import { poolHasStandingActivity, type PoolWithStandings } from '@/lib/tournament-engine';
@@ -241,7 +241,11 @@ function PoolCard({
             {standings.map((entry) => {
               const teamRow = teamsById.get(entry.teamId);
               const slotBadge = buildTeamSlotBadge(pool.code, teamRow?.slot_number, entry.rank);
-              const subtitle = formatPlayerPairSubtitle(entry.player1Name, entry.player2Name);
+              const teamLines = resolveTeamDisplayLines({
+                display_name: entry.displayName,
+                player_1_name: entry.player1Name,
+                player_2_name: entry.player2Name,
+              });
               const isQualifiedWinner = showQualificationMarkers && entry.rank === 1;
               const isQualifiedRunnerUp = showQualificationMarkers && entry.rank === 2;
               const isSearchHit = matchedTeamIds.has(entry.teamId);
@@ -292,12 +296,14 @@ function PoolCard({
                           isSearchHit ? 'font-bold text-pine' : 'text-ink'
                         }`}
                       >
-                        {entry.displayName}
+                        {teamLines.primaryName}
                       </span>
                     </div>
 
-                    {subtitle ? (
-                      <div className="mt-0.5 pl-7 text-xs text-ink-muted">{subtitle}</div>
+                    {teamLines.secondaryPlayers ? (
+                      <div className="mt-0.5 pl-7 text-xs text-ink-muted">
+                        {teamLines.secondaryPlayers}
+                      </div>
                     ) : null}
 
                     {entry.isManualOverride || entry.needsRefereeDecision ? (

@@ -2,15 +2,7 @@
 
 import { Plus, UserPlus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useState,
-  useTransition,
-  type FormEvent,
-} from 'react';
+import { useEffect, useId, useMemo, useState, useTransition, type FormEvent } from 'react';
 import { CustomSelect, type CustomSelectOption } from '@/components/ui/custom-select';
 import { formatMessage } from '@/i18n/format';
 import { id as copy } from '@/i18n/id';
@@ -21,7 +13,7 @@ import {
   updateTeamManualStandingsAction,
   upsertTeamAction,
 } from '@/lib/actions/teams';
-import { formatGamePercentage, formatPlayerPairSubtitle } from '@/lib/public-helpers';
+import { formatGamePercentage, resolveTeamDisplayLines } from '@/lib/public-helpers';
 import type { TournamentSnapshot } from '@/lib/queries/tournament-shared';
 import type { MatchRow, PoolRow, TeamRow } from '@/lib/supabase/types';
 import { comparePoolsByCode, computeAllPoolStandings } from '@/lib/tournament-engine';
@@ -32,11 +24,13 @@ import {
   ADMIN_SECONDARY_BUTTON_CLASS,
   AdminDialog,
 } from './admin-dialog';
+import { useAdminToast } from './admin-toast';
 import { PoolCard } from './pool-card';
 import { InlineFeedback, type FeedbackState } from './scoreboard-controls';
 
 interface PoolsTeamsManagerProps {
   snapshot: TournamentSnapshot;
+  onOpenPoolScores?: (poolId: string) => void;
 }
 
 interface PoolFormState {
@@ -139,9 +133,10 @@ function FieldError({ message }: { message?: string }) {
   return <p className="text-[11px] font-medium text-danger">{message}</p>;
 }
 
-export function PoolsTeamsManager({ snapshot }: PoolsTeamsManagerProps) {
+export function PoolsTeamsManager({ snapshot, onOpenPoolScores }: PoolsTeamsManagerProps) {
   const router = useRouter();
   const baseId = useId();
+  const { notify } = useAdminToast();
   const tournamentId = snapshot.tournament.id;
 
   const [pools, setPools] = useState<PoolRow[]>(snapshot.pools);
@@ -161,6 +156,7 @@ export function PoolsTeamsManager({ snapshot }: PoolsTeamsManagerProps) {
   const [teamForm, setTeamForm] = useState<TeamFormState | null>(null);
   const [manualTeam, setManualTeam] = useState<TeamRow | null>(null);
   const [manualForm, setManualForm] = useState<ManualFormState | null>(null);
+  const [confirmClearManual, setConfirmClearManual] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -171,7 +167,6 @@ export function PoolsTeamsManager({ snapshot }: PoolsTeamsManagerProps) {
   const [isGenerating, startGenerate] = useTransition();
 
   const sortedPools = useMemo(() => [...pools].sort(comparePoolsByCode), [pools]);
-  const teamsById = useMemo(() => new Map(teams.map((team) => [team.id, team])), [teams]);
   const standingsByPoolId = useMemo(() => {
     const groupMatches = matches.filter((match) => match.stage === 'group');
     return new Map(
@@ -232,9 +227,15 @@ export function PoolsTeamsManager({ snapshot }: PoolsTeamsManagerProps) {
 
   const openEditTeam = (team: TeamRow) => {
     resetDialogFeedback();
+    const lines = resolveTeamDisplayLines(team);
+    const hasPlayerNames =
+      team.player_1_name.trim().length > 0 || team.player_2_name.trim().length > 0;
+    const initialNickname =
+      lines.secondaryPlayers === null && hasPlayerNames ? '' : team.display_name;
+
     setTeamForm({
       id: team.id,
-      displayName: team.display_name,
+      displayName: initialNickname,
       player1: team.player_1_name,
       player2: team.player_2_name,
       poolId: team.pool_id ?? '',
@@ -244,6 +245,7 @@ export function PoolsTeamsManager({ snapshot }: PoolsTeamsManagerProps) {
 
   const openManual = (team: TeamRow) => {
     resetDialogFeedback();
+    setConfirmClearManual(false);
     setManualTeam(team);
     setManualForm({
       wins: toDraft(team.manual_wins),
@@ -276,6 +278,7 @@ export function PoolsTeamsManager({ snapshot }: PoolsTeamsManagerProps) {
       if (!result.ok) {
         setDialogError(result.error);
         setFieldErrors(result.fieldErrors ?? {});
+        notify({ tone: 'error', message: result.error });
         return;
       }
 
@@ -290,6 +293,7 @@ export function PoolsTeamsManager({ snapshot }: PoolsTeamsManagerProps) {
       });
       setPoolForm(null);
       setBanner({ type: 'success', message: copy.admin.pools.poolSaved });
+      notify({ tone: 'success', message: copy.admin.pools.poolSaved });
       router.refresh();
     });
   };
@@ -315,6 +319,7 @@ export function PoolsTeamsManager({ snapshot }: PoolsTeamsManagerProps) {
       if (!result.ok) {
         setDialogError(result.error);
         setFieldErrors(result.fieldErrors ?? {});
+        notify({ tone: 'error', message: result.error });
         return;
       }
 
@@ -326,6 +331,7 @@ export function PoolsTeamsManager({ snapshot }: PoolsTeamsManagerProps) {
       });
       setTeamForm(null);
       setBanner({ type: 'success', message: copy.admin.pools.teamSaved });
+      notify({ tone: 'success', message: copy.admin.pools.teamSaved });
       router.refresh();
     });
   };
@@ -388,20 +394,25 @@ export function PoolsTeamsManager({ snapshot }: PoolsTeamsManagerProps) {
       const result = await updateTeamManualStandingsAction({ id: targetId, ...payload });
 
       if (!result.ok) {
+        setConfirmClearManual(false);
         setDialogError(result.error);
         setFieldErrors(result.fieldErrors ?? {});
+        notify({ tone: 'error', message: result.error });
         return;
       }
 
       setTeams((current) =>
         current.map((team) => (team.id === result.data.id ? result.data : team)),
       );
+      setConfirmClearManual(false);
       setManualTeam(null);
       setManualForm(null);
+      const message = clear ? copy.admin.pools.manualCleared : copy.admin.pools.manualSaved;
       setBanner({
         type: 'success',
-        message: clear ? copy.admin.pools.manualCleared : copy.admin.pools.manualSaved,
+        message,
       });
+      notify({ tone: 'success', message });
       router.refresh();
     });
   };
@@ -423,10 +434,12 @@ export function PoolsTeamsManager({ snapshot }: PoolsTeamsManagerProps) {
         if (!result.ok) {
           if (result.requiresConfirmation) {
             setDeleteTarget({ ...target, needsForce: true, warning: result.error });
+            notify({ tone: 'warning', message: result.error });
             return;
           }
           setDeleteTarget(null);
           setBanner({ type: 'error', message: result.error });
+          notify({ tone: 'error', message: result.error });
           return;
         }
 
@@ -434,12 +447,11 @@ export function PoolsTeamsManager({ snapshot }: PoolsTeamsManagerProps) {
           current.filter((match) => !(match.stage === 'group' && match.pool_id === target.id)),
         );
         setDeleteTarget(null);
-        setBanner({
-          type: 'success',
-          message: formatMessage(copy.admin.pools.poolMatchesDeleted, {
-            count: result.data.deletedCount,
-          }),
+        const message = formatMessage(copy.admin.pools.poolMatchesDeleted, {
+          count: result.data.deletedCount,
         });
+        setBanner({ type: 'success', message });
+        notify({ tone: 'success', message });
         router.refresh();
         return;
       }
@@ -452,10 +464,12 @@ export function PoolsTeamsManager({ snapshot }: PoolsTeamsManagerProps) {
       if (!result.ok) {
         if (result.requiresConfirmation) {
           setDeleteTarget({ ...target, needsForce: true, warning: result.error });
+          notify({ tone: 'warning', message: result.error });
           return;
         }
         setDeleteTarget(null);
         setBanner({ type: 'error', message: result.error });
+        notify({ tone: 'error', message: result.error });
         return;
       }
 
@@ -475,11 +489,10 @@ export function PoolsTeamsManager({ snapshot }: PoolsTeamsManagerProps) {
       }
 
       setDeleteTarget(null);
-      setBanner({
-        type: 'success',
-        message:
-          target.kind === 'pool' ? copy.admin.pools.poolDeleted : copy.admin.pools.teamDeleted,
-      });
+      const message =
+        target.kind === 'pool' ? copy.admin.pools.poolDeleted : copy.admin.pools.teamDeleted;
+      setBanner({ type: 'success', message });
+      notify({ tone: 'success', message });
       router.refresh();
     });
   };
@@ -494,31 +507,24 @@ export function PoolsTeamsManager({ snapshot }: PoolsTeamsManagerProps) {
 
       if (!result.ok) {
         setBanner({ type: 'error', message: result.error });
+        notify({ tone: 'error', message: result.error });
         return;
       }
 
       const { insertedCount, totalCount } = result.data;
-      setBanner({
-        type: 'success',
-        message:
-          insertedCount > 0
-            ? formatMessage(copy.admin.pools.fixturesGenerated, {
-                inserted: insertedCount,
-                total: totalCount,
-              })
-            : formatMessage(copy.admin.pools.fixturesAlreadyComplete, { total: totalCount }),
-      });
+      const message =
+        insertedCount > 0
+          ? formatMessage(copy.admin.pools.fixturesGenerated, {
+              inserted: insertedCount,
+              total: totalCount,
+            })
+          : formatMessage(copy.admin.pools.fixturesAlreadyComplete, { total: totalCount });
+
+      setBanner({ type: 'success', message });
+      notify({ tone: 'success', message });
       router.refresh();
     });
   };
-
-  const handleMatchSaved = useCallback(
-    (saved: MatchRow) => {
-      setMatches((current) => current.map((match) => (match.id === saved.id ? saved : match)));
-      router.refresh();
-    },
-    [router],
-  );
 
   const manualStanding = manualTeam
     ? standingsByPoolId
@@ -624,17 +630,18 @@ export function PoolsTeamsManager({ snapshot }: PoolsTeamsManagerProps) {
                 matches={matches.filter(
                   (match) => match.stage === 'group' && match.pool_id === pool.id,
                 )}
-                teamsById={teamsById}
                 isGenerating={isGenerating && generatingPoolId === pool.id}
                 onEditPool={openEditPool}
                 onDeletePool={(target) => openDelete('pool', target.id, target.name)}
                 onAddTeam={openAddTeam}
                 onEditTeam={openEditTeam}
                 onManualTeam={openManual}
-                onDeleteTeam={(target) => openDelete('team', target.id, target.display_name)}
+                onDeleteTeam={(target) =>
+                  openDelete('team', target.id, resolveTeamDisplayLines(target).primaryName)
+                }
                 onGenerateFixtures={handleGenerateFixtures}
                 onDeletePoolMatches={(target) => openDelete('pool_matches', target.id, target.name)}
-                onMatchSaved={handleMatchSaved}
+                onOpenPoolScores={(target) => onOpenPoolScores?.(target.id)}
               />
             );
           })}
@@ -645,35 +652,42 @@ export function PoolsTeamsManager({ snapshot }: PoolsTeamsManagerProps) {
         <section className="space-y-2 rounded-md border border-border bg-surface-elevated p-4">
           <h3 className="text-sm font-bold text-ink">{copy.admin.pools.unassignedHeading}</h3>
           <ul className="space-y-2">
-            {unassignedTeams.map((team) => (
-              <li
-                key={team.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded border border-border-subtle bg-surface-subtle px-3 py-2"
-              >
-                <div className="min-w-0">
-                  <div className="truncate text-sm font-semibold text-ink">{team.display_name}</div>
-                  <div className="truncate text-[11px] text-ink-muted">
-                    {formatPlayerPairSubtitle(team.player_1_name, team.player_2_name)}
+            {unassignedTeams.map((team) => {
+              const lines = resolveTeamDisplayLines(team);
+              return (
+                <li
+                  key={team.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded border border-border-subtle bg-surface-subtle px-3 py-2"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-semibold text-ink">
+                      {lines.primaryName}
+                    </div>
+                    {lines.secondaryPlayers ? (
+                      <div className="truncate text-[11px] text-ink-muted">
+                        {lines.secondaryPlayers}
+                      </div>
+                    ) : null}
                   </div>
-                </div>
-                <div className="flex gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => openEditTeam(team)}
-                    className={ADMIN_SECONDARY_BUTTON_CLASS}
-                  >
-                    {copy.common.edit}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openDelete('team', team.id, team.display_name)}
-                    className="inline-flex min-h-[44px] items-center rounded border border-red-200 bg-red-50 px-4 text-xs font-semibold text-danger hover:bg-red-100"
-                  >
-                    {copy.common.delete}
-                  </button>
-                </div>
-              </li>
-            ))}
+                  <div className="flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => openEditTeam(team)}
+                      className={ADMIN_SECONDARY_BUTTON_CLASS}
+                    >
+                      {copy.common.edit}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openDelete('team', team.id, lines.primaryName)}
+                      className="inline-flex min-h-[44px] items-center rounded border border-red-200 bg-red-50 px-4 text-xs font-semibold text-danger hover:bg-red-100"
+                    >
+                      {copy.common.delete}
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         </section>
       ) : null}
@@ -782,20 +796,6 @@ export function PoolsTeamsManager({ snapshot }: PoolsTeamsManagerProps) {
                 {dialogError}
               </div>
             ) : null}
-            <div className="space-y-1">
-              <FieldLabel htmlFor={`${baseId}-team-name`} hint={copy.admin.pools.teamNameHint}>
-                {copy.admin.pools.teamNameLabel}
-              </FieldLabel>
-              <input
-                id={`${baseId}-team-name`}
-                type="text"
-                value={teamForm.displayName}
-                onChange={(event) => setTeamForm({ ...teamForm, displayName: event.target.value })}
-                aria-invalid={Boolean(fieldErrors.display_name)}
-                className={ADMIN_INPUT_CLASS}
-              />
-              <FieldError message={fieldErrors.display_name} />
-            </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1">
                 <FieldLabel htmlFor={`${baseId}-team-p1`}>
@@ -821,6 +821,24 @@ export function PoolsTeamsManager({ snapshot }: PoolsTeamsManagerProps) {
                   className={ADMIN_INPUT_CLASS}
                 />
               </div>
+            </div>
+            <div className="space-y-1">
+              <FieldLabel htmlFor={`${baseId}-team-name`} hint={copy.admin.pools.teamNameHint}>
+                {copy.admin.pools.teamNameLabel}
+              </FieldLabel>
+              <input
+                id={`${baseId}-team-name`}
+                type="text"
+                value={teamForm.displayName}
+                placeholder={
+                  [teamForm.player1.trim(), teamForm.player2.trim()].filter(Boolean).join(' / ') ||
+                  copy.admin.pools.teamNamePlaceholderFallback
+                }
+                onChange={(event) => setTeamForm({ ...teamForm, displayName: event.target.value })}
+                aria-invalid={Boolean(fieldErrors.display_name)}
+                className={ADMIN_INPUT_CLASS}
+              />
+              <FieldError message={fieldErrors.display_name} />
             </div>
             <div className="space-y-1">
               <FieldLabel htmlFor={`${baseId}-team-pool`}>
@@ -860,8 +878,9 @@ export function PoolsTeamsManager({ snapshot }: PoolsTeamsManagerProps) {
       </AdminDialog>
 
       <AdminDialog
-        open={manualTeam !== null && manualForm !== null}
+        open={manualTeam !== null && manualForm !== null && !confirmClearManual}
         onClose={() => {
+          setConfirmClearManual(false);
           setManualTeam(null);
           setManualForm(null);
         }}
@@ -875,7 +894,7 @@ export function PoolsTeamsManager({ snapshot }: PoolsTeamsManagerProps) {
           <>
             <button
               type="button"
-              onClick={() => submitManualStandings(true)}
+              onClick={() => setConfirmClearManual(true)}
               disabled={isSaving}
               className={`${ADMIN_SECONDARY_BUTTON_CLASS} mr-auto`}
             >
@@ -884,6 +903,7 @@ export function PoolsTeamsManager({ snapshot }: PoolsTeamsManagerProps) {
             <button
               type="button"
               onClick={() => {
+                setConfirmClearManual(false);
                 setManualTeam(null);
                 setManualForm(null);
               }}
@@ -900,7 +920,9 @@ export function PoolsTeamsManager({ snapshot }: PoolsTeamsManagerProps) {
         {manualTeam && manualForm ? (
           <>
             <div className="rounded border border-border-subtle bg-surface-subtle px-3 py-2">
-              <div className="text-sm font-bold text-ink">{manualTeam.display_name}</div>
+              <div className="text-sm font-bold text-ink">
+                {resolveTeamDisplayLines(manualTeam).primaryName}
+              </div>
               {manualStanding ? (
                 <p className="font-scoreboard mt-0.5 text-[11px] text-ink-muted">
                   {formatMessage(copy.admin.pools.manualAutoHint, {
@@ -969,6 +991,44 @@ export function PoolsTeamsManager({ snapshot }: PoolsTeamsManagerProps) {
               />
             </div>
           </>
+        ) : null}
+      </AdminDialog>
+
+      <AdminDialog
+        open={confirmClearManual && manualTeam !== null}
+        onClose={() => setConfirmClearManual(false)}
+        busy={isSaving}
+        tone="warning"
+        title={copy.admin.pools.resetManualConfirmTitle}
+        footer={
+          <>
+            <button
+              type="button"
+              data-autofocus
+              onClick={() => setConfirmClearManual(false)}
+              disabled={isSaving}
+              className={ADMIN_SECONDARY_BUTTON_CLASS}
+            >
+              {copy.common.cancel}
+            </button>
+            <button
+              type="button"
+              onClick={() => submitManualStandings(true)}
+              disabled={isSaving}
+              className={ADMIN_DANGER_BUTTON_CLASS}
+            >
+              {isSaving ? copy.admin.pools.savingButton : copy.admin.pools.resetManualConfirmButton}
+            </button>
+          </>
+        }
+      >
+        <p className="text-sm leading-relaxed text-ink-muted">
+          {copy.admin.pools.resetManualConfirmMessage}
+        </p>
+        {manualTeam ? (
+          <div className="rounded border border-border-subtle bg-surface-subtle px-3 py-2 text-sm font-bold text-ink">
+            {resolveTeamDisplayLines(manualTeam).primaryName}
+          </div>
         ) : null}
       </AdminDialog>
 

@@ -23,6 +23,7 @@ import {
   parseTabParam,
   resolveEffectiveRundownItems,
   resolveMatchTeamDisplay,
+  resolveTeamDisplayLines,
   selectActiveRundownItem,
 } from './public-helpers';
 
@@ -62,6 +63,8 @@ describe('public view helpers', () => {
 
     expect(parseAdminTabParam('rundown')).toBe('rundown');
     expect(parseAdminTabParam('pools')).toBe('pools');
+    expect(parseAdminTabParam('scores')).toBe('scores');
+    expect(parseAdminTabParam('SCORES')).toBe('scores');
     expect(parseAdminTabParam('KNOCKOUT')).toBe('knockout');
     expect(parseAdminTabParam('settings')).toBe('settings');
     expect(parseAdminTabParam('unknown')).toBe('rundown');
@@ -307,5 +310,80 @@ describe('public view helpers', () => {
       '/admin?tab=knockout&pool=A#top',
     );
     expect(buildTabUrl('', 'foo=1&bar=2', 'rules')).toBe('/?foo=1&bar=2&tab=rules');
+  });
+
+  it('deduplicates identical team and player names while keeping distinct team nicknames', () => {
+    expect(
+      resolveTeamDisplayLines({
+        display_name: 'Aina / Putri ayu',
+        player_1_name: 'Aina',
+        player_2_name: 'Putri Ayu',
+      }),
+    ).toEqual({ primaryName: 'Aina / Putri ayu', secondaryPlayers: null });
+
+    expect(
+      resolveTeamDisplayLines({
+        display_name: 'Vivi & Yuli   yana',
+        player_1_name: 'Vivi',
+        player_2_name: 'Yuli Yana',
+      }),
+    ).toEqual({ primaryName: 'Vivi & Yuli   yana', secondaryPlayers: null });
+
+    expect(
+      resolveTeamDisplayLines({
+        display_name: 'Fthree - Novi',
+        player_1_name: 'Fthree',
+        player_2_name: 'Novi',
+      }),
+    ).toEqual({ primaryName: 'Fthree - Novi', secondaryPlayers: null });
+
+    expect(
+      resolveTeamDisplayLines({
+        display_name: 'Novi / Fthree',
+        player_1_name: 'Fthree',
+        player_2_name: 'Novi',
+      }),
+    ).toEqual({ primaryName: 'Novi / Fthree', secondaryPlayers: null });
+
+    expect(
+      resolveTeamDisplayLines({
+        display_name: 'Padel Queens',
+        player_1_name: 'Fthree',
+        player_2_name: 'Novi',
+      }),
+    ).toEqual({ primaryName: 'Padel Queens', secondaryPlayers: 'Fthree / Novi' });
+
+    expect(
+      resolveTeamDisplayLines({
+        display_name: '',
+        player_1_name: 'Fthree',
+        player_2_name: 'Novi',
+      }),
+    ).toEqual({ primaryName: 'Fthree / Novi', secondaryPlayers: null });
+
+    const duplicateTeam: TeamRow = {
+      id: 'team-dup',
+      tournament_id: 't1',
+      pool_id: 'pool-a',
+      display_name: 'Fthree / Novi',
+      player_1_name: 'Fthree',
+      player_2_name: 'Novi',
+      slot_number: 2,
+      manual_wins: null,
+      manual_losses: null,
+      manual_game_diff: null,
+      manual_rank: null,
+      override_note: null,
+      created_at: '2026-12-10T00:00:00Z',
+      updated_at: '2026-12-10T00:00:00Z',
+    };
+
+    expect(
+      resolveMatchTeamDisplay('team-dup', null, buildTeamsByIdMap([duplicateTeam]), 'Menunggu'),
+    ).toEqual({
+      name: 'Fthree / Novi',
+      subtitle: null,
+      isPlaceholder: false,
+    });
   });
 });
