@@ -1,44 +1,53 @@
-# UI/UX Design Guidelines: Padel Reserve Tournament Hub
+# UI/UX Design Guidelines: Padel Tournament Hub
 
 ## 1. Visual Direction & Festive Padel Club Palette
 
-- **Aesthetic:** **Festive Padel Club** — elevated, broadcast-grade athletic editorial scoreboard tailored for **Christmas Mini Tournament Padel Beginner 2026 (Ladies Beginner / Women)**, pairing Deep Pine Emerald surfaces with a Warm Ivory canvas, Champagne Gold live accents, and Berry Crimson club highlights.
+- **Aesthetic:** **Festive Padel Club**, an athletic editorial broadcast scoreboard built for **Christmas Mini Tournament Padel Beginner 2026 (Ladies Beginner / Women)**, hosted at Padel Reserve. Deep Pine Emerald dark surfaces pair with a Warm Ivory canvas, Champagne Gold live accents, and Berry Crimson category highlights.
 - **Color Palette & Tokens (`src/app/globals.css`):**
-  - **Deep Pine Emerald (Primary Dark Surface):** `#0D2E26` (`--color-pine` / `--color-court-navy`) for the hero broadcast header, table headers, pool card headers, active/final match headers, winning score boxes, Champion podium card, Admin topbar, and login showcase; `#154036` (`--color-pine-elevated` / `--color-court-navy-elevated`) for elevated dark panels; `#1F5447` (`--color-pine-border`) for subtle dark borders.
+  - **Deep Pine Emerald (Primary Dark Surface):** `#0D2E26` (`--color-pine` / `--color-court-navy`) for the hero broadcast header, table headers, pool card headers, active/final match headers, winning score boxes, Champion podium card, Admin topbar, and login showcase; `#154036` (`--color-pine-elevated`) for elevated dark panels; `#1F5447` (`--color-pine-border`) for subtle dark borders.
   - **Champagne Gold (Primary Bright Accent):** `#F5C451` (`--color-champagne` / `--color-optic-lime`, hover `#EAB308`) reserved for live status beacons, active timeline progress segments, `Berlangsung` badges, winning scoreboard digits on dark pine, hero rally ball arc, and Champion podium trim.
-  - **Berry Crimson (Festive Secondary Accent):** `#BE123C` (`--color-berry`) solid/text, `#FFF1F2` (`--color-berry-tint`) soft background tint, and `#FECDD3` (`--color-berry-border`) border for the `Ladies Beginner (Women)` category badge, Knockout / Final accents, and critical Walkover / attendance rule callouts.
-  - **Warm Ivory Canvas & Cards:** `#FAF8F5` (`--color-surface`) page canvas, `#FFFFFF` (`--color-surface-elevated`) elevated cards, `#F4F1EB` (`--color-surface-subtle`) secondary card headers, and `#E5E0D8` (`--color-border`) crisp warm borders.
+  - **Berry Crimson (Festive Secondary Accent):** `#BE123C` (`--color-berry`) solid/text, `#FFF1F2` (`--color-berry-tint`) soft background tint, and `#FECDD3` (`--color-berry-border`) border for the `Ladies Beginner (Women)` category badge, Knockout / Final accents, and critical Walkover / attendance callouts.
+  - **Warm Ivory Canvas & Cards:** `#FAF8F5` (`--color-surface`) page canvas, `#FFFFFF` (`--color-surface-elevated`) elevated cards, `#F4F1EB` (`--color-surface-subtle`) secondary surfaces, and `#E5E0D8` (`--color-border`) crisp warm borders.
   - **Pine Ink:** `#16241F` (`--color-ink`) primary text and `#4B5E57` (`--color-ink-muted`) secondary text.
 - **Strict WCAG Contrast Guardrail:**
   - **NEVER** render `#F5C451` (Champagne Gold) as text or standalone icons directly on white or Warm Ivory backgrounds.
-  - Pair `#F5C451` **strictly** with `#0D2E26` / `#154036` dark surfaces, OR bold `#0D2E26` ink on solid `#F5C451` fills.
+  - Pair `#F5C451` strictly with `#0D2E26` / `#154036` dark surfaces, or bold `#0D2E26` ink on solid `#F5C451` fills.
   - On light surfaces, use `#0D2E26`, `#0F5142` (`--color-court-blue`), `#A16207` (`--color-champagne-dark`), or `#BE123C` (`--color-berry`).
-- **Strictly Forbidden (Anti-AI Slop):** Cheesy Santa clipart, purple gradients, gradient text, neon glow box-shadows, floating decorative blobs, pill badges stacked above headlines, tiny ALL CAPS micro-labels everywhere, decorative boxes around every icon, bouncing buttons, or defaulting to `Inter`.
-- **Typography:** Self-hosted via `next/font/google`:
+- **Strictly Forbidden:** Purple gradients, gradient text, neon glow shadows, decorative blobs, bouncing buttons, `Sparkles`/`Wand` icons, native `<select>` elements, text arrows in UI copy, or defaulting to `Inter`.
+- **Typography (`src/app/layout.tsx`):** Self-hosted via `next/font/google`:
   - Headings & Team Names: `Plus Jakarta Sans` (weights 600, 700)
   - Body & UI Controls: `DM Sans` (weights 400, 500, 600)
-  - Scores, Timestamps & Standings Numbers: `JetBrains Mono` with `tabular-nums` (`.font-scoreboard`); use `.font-scoreboard-inline` (`0.92em`) inside prose/metadata lines.
-- **Grid & Spacing:** Strict 4-point grid system (`4px, 8px, 12px, 16px, 24px, 32px`). Left-aligned layouts for tables, schedules, rules, and forms; center alignment only where proportionally fitting (e.g., Podium cards). Every form input/trigger shares identical `h-11` (`44px`) height and `text-sm` sizing.
-- **Motion & Vector Craft:** Purposeful athletic transitions (`150ms–220ms` cubic-bezier/spring) and calm GPU-composited ambient motion (`live-radar`, `podium-sheen`, `rally-glide`, `timeline-flow`) wrapped globally in `<MotionConfig reducedMotion="user">` and `@media (prefers-reduced-motion: reduce)`, bespoke geometric padel court SVG art with 2–3 low-opacity (`<= 18%`) 4-point winter star motifs, and custom accessible `DatePicker`, `TimePicker`, and `CustomSelect` controls.
+  - Scores, Timestamps & Standings Numbers: `JetBrains Mono` with `tabular-nums` (`.font-scoreboard`); `.font-scoreboard-inline` (`0.92em`) inside prose/metadata lines.
+- **Grid, Touch Targets & Motion:** Strict 4-point grid system (`4px, 8px, 12px, 16px, 24px, 32px`), uniform `h-11` (`44px`) form inputs/triggers, and `min-h-[44px]` touch targets. Purposeful GPU-composited motion (`140ms-220ms`) wrapped globally in `<MotionConfig reducedMotion="user">` and `@media (prefers-reduced-motion: reduce)`.
 
-## 2. Layout & Responsive Behavior
+## 2. Navigation, Floating Controls & Loading Architecture
 
-- **Public Shell:**
-  - Full-width Deep Pine Emerald (`#0D2E26`) top broadcast header with subtle court-line geometry, `Ladies Beginner (Women)` Berry Crimson category badge, event title, venue, date, rule chips, live connection dot, outlined `Panel Admin` button, quick Race-To drawer with direct `Buka Peraturan Lengkap` navigation, and elevated `#154036` Active Session Banner.
-  - Single-row sticky white tab navigation (`Jadwal`, `Pool & Grup`, `Knockout`, `Peraturan`) with `#E5E0D8` bottom border, `#0D2E26` active text, and a `3px` active underline indicator.
-- **Rundown View:**
-  - Interactive progressive vertical timeline linking node center to node center with per-segment status states: solid Deep Pine Emerald (`#0D2E26`) between completed sessions, animated Champagne Gold (`#F5C451`) leading into `Berlangsung`, amber dashed connectors adjacent to `Tertunda`, and `#E5E0D8` warm stone between upcoming `Pending` sessions.
-- **Pool & Standings View:**
-  - Balanced `1-col` (mobile) -> `2-col` (`md+`) 2x2 grid for Pools A–D (gracefully supporting additional pools).
-  - Clean single-clear-button search box (`role="searchbox"`), qualification pathway tags (`[1] Juara Pool | 8 Besar` and `[2] Runner-Up | 8 Besar`), standings columns (`#`, `Tim / Pasangan`, `M`, `W`, `L`, `%`), and `Keterangan` popover explaining the official PDF Game Percentage formula.
-- **Knockout Bracket View:**
-  - Desktop/Tablet: Balanced 4-column direct 8-team connected bracket (`8 Besar / Quarter Final` -> `Semi Final` -> `Grand Final & Perebutan Juara 3` -> `Podium Juara`) with DOM-measured orthogonal SVG connectors.
-  - Mobile: 3-stage segmented control (`8 Besar` | `Semi Final` | `Final & Juara`) with `44px` minimum touch targets, plus toggle to view full horizontal bracket.
-- **Peraturan View (`?tab=rules`):**
-  - Scannable athletic editorial rulebook covering all 4 official committee sections: Kategori & Format, Penentuan Pemenang & Klasemen Pool (with high-contrast `%` formula block), Ketentuan Peserta & Pendaftaran, and Kehadiran, Jadwal & Tata Tertib (`45 Menit` check-in & `3 × 3 Menit` WO callouts).
-- **Admin Panel (`/admin`):**
-  - Deep Pine Emerald top bar, Warm Ivory workspace, structured Race-To editor for active stages, and collapsible/structured `Pengumuman Peraturan Resmi` editor persisting into `tournaments.rules_config`.
+- **Zero-Latency Client Tab Switching:** Both `PublicTournamentShell` and `AdminShell` receive validated `initialTab` props from Server Components, switch tabs synchronously in React state (eliminating SSR roundtrips and scroll jumps), and synchronize URLs via `window.history.pushState` and `window.addEventListener('popstate', ...)` so native Browser Back and mobile back-gesture navigation return smoothly to prior tabs.
+- **Scrollbar-Free Tab Strips:** Horizontally scrollable mobile tab lists and pill filter bars apply `.no-scrollbar` (`src/app/globals.css`) so touch swiping works with zero gray scrollbar tracks beneath active indicators. Desktop full-bracket horizontal panning intentionally retains its scrollbar for mouse users.
+- **Top-Layer-Safe Portaled Floating UI (`src/components/ui/use-floating-popover.ts` & `src/lib/floating-position.ts`):**
+  - `CustomSelect`, `DatePicker`, `TimePicker`, and `ColumnLegendPopover` compute viewport-clamped coordinates with automatic top-flip (`computeFloatingPopoverPosition`) and render through `createPortal` targeting the closest ancestor `<dialog>` (staying inside the browser top layer above modal backdrops) or `document.body`.
+  - Native `<AdminDialog>` modals (`src/components/admin/admin-dialog.tsx`) use `overflow-visible bg-transparent` on the outer `<dialog>` with a clipped inner shell (`max-h-[90dvh]`, pinned header, scrollable body, pinned footer) so portaled dropdowns inside modals are never clipped on narrow mobile viewports.
+- **Centered Branded Loading Experience (`src/components/ui/branded-loading-bar.tsx`):**
+  - Shared center-stage loading overlay featuring `PadelRacketEmblem`, spinning Champagne Gold ring, localized route status copy, and indeterminate progress bar layered over `.skeleton-shimmer` page skeletons across `src/app/loading.tsx`, `src/app/admin/loading.tsx`, and `src/app/admin/login/loading.tsx`.
 
-## 3. Localization Structure (`src/i18n/id.ts`)
+## 3. Public Live Portal Layout (`/`)
 
-- All UI copy externalized into `src/i18n/id.ts` (zero hardcoded Indonesian strings scattered in components).
+- **Event Header:** Full-width Deep Pine Emerald (`#0D2E26`) broadcast header with subtle architectural court-line geometry, `Ladies Beginner (Women)` Berry Crimson badge, title, venue (`Lokasi: Padel Reserve`), date, live `MatchdayCountdown`, rule chips, live Realtime status dot, `Panel Admin` button, quick Race-To drawer (`Buka Peraturan Lengkap`), and elevated `#154036` Active Session Banner.
+- **Sticky Navigation Bar:** White bar containing `Jadwal`, `Pool & Grup`, `Knockout`, `Peraturan`, and the `Dokumentasi` external Google Drive link (or lightweight native `<dialog>` notice when cleared).
+- **Rundown View:** 9-session WIB schedule with progressive vertical timeline rails (Deep Pine for completed, animated Champagne Gold leading into `Berlangsung`, amber dashed for `Tertunda`, warm stone for `Pending`), progress summary, and filter chips.
+- **Pool & Standings View:** `items-start` grid (`grid-cols-1 md:grid-cols-2`) preventing vertical blank stretching of neighboring cards. Features single-clear search box (`role="searchbox"`), qualification pathway tags (`Juara Pool`, `Runner-Up`), `resolveTeamDisplayLines` smart team/player deduplication, standings columns (`#`, `Tim / Pasangan`, `M`, `W`, `L`, `%`), portaled `Keterangan` formula popover, and expandable **Mini Broadcast Match Cards** (3px left status stripe, high-contrast match number badge, symmetric 3-column scoreboard, winner highlight).
+- **Knockout Bracket View:** Desktop 4-column connected direct 8-team bracket (`8 Besar`, `Semi Final`, `Grand Final & Perebutan Juara 3`, `Podium Juara`) with DOM-measured orthogonal SVG connectors (`src/lib/bracket-connectors.ts`). Mobile 3-stage segmented control (`8 Besar`, `Semi Final`, `Final & Juara`) plus full-bracket toggle.
+- **Peraturan View (`?tab=rules`):** Responsive 4-section rulebook with stacked mobile card headers (`flex-col sm:flex-row`) so multi-word badges (`Ladies Beginner (Women)`) and mathematical formulas wrap cleanly down to `320px` viewports.
+- **Official Sponsors Showcase (`src/components/public/sponsors-section.tsx`):** Elevated white card mounted below `<main>` displaying all 21 official WebP partner logos (`public/images/sponsors/1.webp` to `21.webp`) in a clean static grid (`grid-cols-3 sm:grid-cols-4 md:grid-cols-7 lg:grid-cols-7`) using `next/image` (`unoptimized`, `loading="lazy"`, `object-contain`).
+- **Social Share Preview:** Static CDN `1200x630` baseline JPEG (`public/og-image.jpg`) referenced via explicit absolute `openGraph.images` and `twitter.images` tags in `src/app/layout.tsx` for reliable WhatsApp and social crawler previews.
+
+## 4. Admin Panel Layout (`/admin`)
+
+- **5-Tab Navigation:** Deep Pine Emerald top bar with sticky `.no-scrollbar` tab bar: `Jadwal`, `Pool & Tim`, `Skor Grup`, `Knockout`, and `Pengaturan`.
+- **Focused `Pool & Tim` + Dedicated `Skor Grup`:** `PoolCard` stays compact for roster management and standings, includes uniform 3-column mobile team action bars (`Ubah`, `Manual`, `Hapus`), displays `"Lengkapi Jadwal (+N Laga)"` when a pool is missing fixtures, and links directly to `?tab=scores&pool=<poolId>` via `"Isi Skor Pool Ini"`. `GroupScoresManager` provides pool/status filters and high-visibility match headers without redundant court fields (court input is kept on `KnockoutMatchCard`).
+- **Feedback & Confirmation Safeguards:** Global floating toast notifications (`src/components/admin/admin-toast.tsx`) plus two-step `<AdminDialog>` confirmations across all 9 destructive or score-overwriting actions (session delete, pool delete, team delete, pool match delete, manual standing reset, walkover save, final score overwrite, knockout force-sync, and event settings save/reset).
+
+## 5. Localization & Quality Baseline
+
+- **Localization (`src/i18n/id.ts`):** All public and admin Indonesian UI copy, status labels, confirmation prompts, and validation errors live in `src/i18n/id.ts` (zero hardcoded Indonesian strings in components).
+- **Verification:** Strict TypeScript (`strict: true`, `noUncheckedIndexedAccess: true`), `12` Vitest test files (`90` tests), ESLint, Prettier, and Next.js production build checks.

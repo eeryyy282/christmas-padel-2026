@@ -18,7 +18,7 @@ Real-time, mobile-first tournament management and live scoring platform built fo
 
 ### Admin Control Panel (`/admin`)
 
-- **Role-Gated Access:** Enforces Supabase Auth alongside `admin_profiles` RLS role verification (`super_admin`, `admin`, `scorekeeper`) before every Server Action read or write.
+- **Role-Gated Access:** Enforces Supabase Auth alongside `admin_profiles` RLS role verification (`super_admin`, `scorekeeper`) before every Server Action read or write.
 - **5-Tab Matchday Workflow:**
   - `Jadwal`: Chronologically auto-sorted rundown management with 1-click live status updates.
   - `Pool & Tim`: Alphanumerically auto-sorted pools, pair/roster CRUD, and hybrid manual standings overrides.
