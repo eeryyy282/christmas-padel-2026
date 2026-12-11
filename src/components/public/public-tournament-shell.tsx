@@ -113,7 +113,7 @@ export function PublicTournamentShell({ initialTab }: PublicTournamentShellProps
             ref={tablistRef}
             role="tablist"
             aria-label={copy.tabs.navLabel}
-            className="flex gap-6 overflow-x-auto"
+            className="no-scrollbar flex gap-6 overflow-x-auto overflow-y-hidden"
           >
             {PUBLIC_TABS.map((tab, index) => {
               const isSelected = activeTab === tab.key;

@@ -103,6 +103,17 @@
   position: relative;
 }
 
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 dialog:modal {
   overscroll-behavior: contain;
 }

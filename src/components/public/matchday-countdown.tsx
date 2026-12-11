@@ -115,7 +115,7 @@ export function MatchdayCountdown({
     <div
       role="timer"
       aria-label={copy.header.countdown.upcomingLabel}
-      className="inline-flex h-8 max-w-full shrink-0 items-center gap-2 overflow-x-auto whitespace-nowrap rounded border border-pine-border bg-pine-elevated px-2.5 [overflow-anchor:none] sm:gap-2.5 sm:px-3"
+      className="no-scrollbar inline-flex h-8 max-w-full shrink-0 items-center gap-2 overflow-x-auto overflow-y-hidden whitespace-nowrap rounded border border-pine-border bg-pine-elevated px-2.5 [overflow-anchor:none] sm:gap-2.5 sm:px-3"
     >
       <span className="hidden items-center gap-1.5 text-xs font-semibold text-stone-200 sm:inline-flex">
         <Timer aria-hidden="true" className="h-3.5 w-3.5 text-champagne" />

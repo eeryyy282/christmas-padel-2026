@@ -227,7 +227,7 @@ export function RundownView() {
           <div
             role="group"
             aria-label={copy.rundown.filterLabel}
-            className="flex items-center gap-1.5 overflow-x-auto pb-0.5"
+            className="no-scrollbar flex items-center gap-1.5 overflow-x-auto overflow-y-hidden"
           >
             {FILTER_OPTIONS.map((option) => {
               const isActive = activeFilter === option.key;

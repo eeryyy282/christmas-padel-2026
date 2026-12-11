@@ -260,7 +260,7 @@ export function AdminShell({ session, snapshotResult, initialTab }: AdminShellPr
             ref={tablistRef}
             role="tablist"
             aria-label={copy.admin.nav.ariaLabel}
-            className="flex gap-6 overflow-x-auto"
+            className="no-scrollbar flex gap-6 overflow-x-auto overflow-y-hidden"
           >
             {ADMIN_TABS.map((tab, index) => {
               const isSelected = activeTab === tab.key;
