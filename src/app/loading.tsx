@@ -46,6 +46,7 @@ export default function PublicLoading() {
           <div className="h-4 w-14 rounded bg-surface-muted" />
           <div className="h-4 w-20 rounded bg-surface-muted" />
           <div className="h-4 w-16 rounded bg-surface-muted" />
+          <div className="h-4 w-18 rounded bg-surface-muted" />
         </div>
       </div>
 

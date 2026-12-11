@@ -11,17 +11,17 @@ export const RUNDOWN_PHASE_META: Record<
   agenda: {
     label: copy.rundown.phases.agenda,
     icon: ClipboardCheck,
-    badgeClass: 'border-teal-200 bg-teal-50 text-teal-800',
+    badgeClass: 'border-emerald-200 bg-emerald-50/80 text-pine',
   },
   group: {
     label: copy.rundown.phases.group,
     icon: Users,
-    badgeClass: 'border-blue-200 bg-blue-50 text-blue-800',
+    badgeClass: 'border-teal-200 bg-teal-50 text-teal-900',
   },
   knockout: {
     label: copy.rundown.phases.knockout,
     icon: GitBranch,
-    badgeClass: 'border-orange-200 bg-orange-50 text-orange-800',
+    badgeClass: 'border-berry-border bg-berry-tint text-berry',
   },
   final: {
     label: copy.rundown.phases.final,

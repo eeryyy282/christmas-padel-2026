@@ -5,14 +5,29 @@ export type MatchStage = 'group' | 'playoff' | 'qf' | 'sf' | 'third_place' | 'fi
 export type MatchStatus = 'scheduled' | 'ongoing' | 'completed' | 'walkover';
 export type AdminRole = 'super_admin' | 'scorekeeper';
 
+export interface RulesAnnouncement {
+  categoryLabel: string;
+  formatDescription: string;
+  servicePointRule: string;
+  courtChangeRule: string;
+  verificationRule: string;
+  rosterLockRule: string;
+  arrivalMinutes: number;
+  arrivalRule: string;
+  woCallRule: string;
+  scheduleComplianceRule: string;
+  refereeFinalRule: string;
+}
+
 export type RulesConfig = {
   group_race_to: number;
-  playoff_race_to: number;
+  playoff_race_to?: number;
   qf_race_to: number;
   sf_race_to: number;
   third_place_race_to: number;
   final_race_to: number;
   golden_point: boolean;
+  announcement?: RulesAnnouncement;
 };
 
 export type Database = {

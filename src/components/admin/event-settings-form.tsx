@@ -1,6 +1,7 @@
 'use client';
 
-import { AlertCircle, Eye, Loader2, Save } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { AlertCircle, ChevronDown, Eye, Loader2, RotateCcw, Save, ScrollText } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useId, useMemo, useState, useTransition, type FormEvent } from 'react';
 import { DatePicker } from '@/components/ui/date-picker';
@@ -12,7 +13,7 @@ import {
   formatWibTimeRangeLabel,
   parseWibTimeRangeLabel,
 } from '@/lib/date-time-helpers';
-import { parseRulesConfig } from '@/lib/public-helpers';
+import { DEFAULT_RULES_ANNOUNCEMENT, parseRulesConfig } from '@/lib/public-helpers';
 import type { TournamentRow } from '@/lib/supabase/types';
 
 interface EventSettingsFormProps {
@@ -20,12 +21,16 @@ interface EventSettingsFormProps {
 }
 
 const UNIFORM_INPUT_CLASS =
-  'h-11 w-full rounded border border-border bg-surface-elevated px-3 text-sm text-ink transition-colors duration-150 ease-out hover:border-court-navy/45 focus-visible:border-court-blue focus-visible:outline-2 focus-visible:outline-court-blue';
+  'h-11 w-full rounded border border-border bg-surface-elevated px-3 text-sm text-ink transition-colors duration-150 ease-out hover:border-pine/45 focus-visible:border-court-blue focus-visible:outline-2 focus-visible:outline-court-blue';
+
+const UNIFORM_TEXTAREA_CLASS =
+  'w-full rounded border border-border bg-surface-elevated px-3 py-2.5 text-sm leading-relaxed text-ink transition-colors duration-150 ease-out hover:border-pine/45 focus-visible:border-court-blue focus-visible:outline-2 focus-visible:outline-court-blue';
 
 export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const baseId = useId();
+  const announcementPanelId = useId();
 
   const initialRules = parseRulesConfig(tournament.rules_config);
   const initialParsedRange = parseWibTimeRangeLabel(tournament.time_range_label);
@@ -34,12 +39,11 @@ export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
   const [venue, setVenue] = useState(tournament.venue);
   const [eventDate, setEventDate] = useState(tournament.event_date);
   const [rangeStart, setRangeStart] = useState(initialParsedRange?.startTime ?? '12:00');
-  const [rangeEnd, setRangeEnd] = useState(initialParsedRange?.endTime ?? '20:20');
+  const [rangeEnd, setRangeEnd] = useState(initialParsedRange?.endTime ?? '18:00');
   const [formatLabel, setFormatLabel] = useState(tournament.format_label);
   const [courtCount, setCourtCount] = useState(String(tournament.court_count));
 
   const [groupRaceTo, setGroupRaceTo] = useState(String(initialRules.group_race_to));
-  const [playoffRaceTo, setPlayoffRaceTo] = useState(String(initialRules.playoff_race_to));
   const [qfRaceTo, setQfRaceTo] = useState(String(initialRules.qf_race_to));
   const [sfRaceTo, setSfRaceTo] = useState(String(initialRules.sf_race_to));
   const [thirdPlaceRaceTo, setThirdPlaceRaceTo] = useState(
@@ -47,6 +51,32 @@ export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
   );
   const [finalRaceTo, setFinalRaceTo] = useState(String(initialRules.final_race_to));
   const [goldenPoint, setGoldenPoint] = useState(initialRules.golden_point);
+
+  // Official Announcement Rules State
+  const [isAnnouncementOpen, setIsAnnouncementOpen] = useState(true);
+  const [categoryLabel, setCategoryLabel] = useState(initialRules.announcement.categoryLabel);
+  const [arrivalMinutes, setArrivalMinutes] = useState(
+    String(initialRules.announcement.arrivalMinutes),
+  );
+  const [formatDescription, setFormatDescription] = useState(
+    initialRules.announcement.formatDescription,
+  );
+  const [servicePointRule, setServicePointRule] = useState(
+    initialRules.announcement.servicePointRule,
+  );
+  const [courtChangeRule, setCourtChangeRule] = useState(initialRules.announcement.courtChangeRule);
+  const [verificationRule, setVerificationRule] = useState(
+    initialRules.announcement.verificationRule,
+  );
+  const [rosterLockRule, setRosterLockRule] = useState(initialRules.announcement.rosterLockRule);
+  const [arrivalRule, setArrivalRule] = useState(initialRules.announcement.arrivalRule);
+  const [woCallRule, setWoCallRule] = useState(initialRules.announcement.woCallRule);
+  const [scheduleComplianceRule, setScheduleComplianceRule] = useState(
+    initialRules.announcement.scheduleComplianceRule,
+  );
+  const [refereeFinalRule, setRefereeFinalRule] = useState(
+    initialRules.announcement.refereeFinalRule,
+  );
 
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null,
@@ -80,6 +110,20 @@ export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
     clearFieldError('time_range_label');
   };
 
+  const handleResetAnnouncementDefaults = () => {
+    setCategoryLabel(DEFAULT_RULES_ANNOUNCEMENT.categoryLabel);
+    setArrivalMinutes(String(DEFAULT_RULES_ANNOUNCEMENT.arrivalMinutes));
+    setFormatDescription(DEFAULT_RULES_ANNOUNCEMENT.formatDescription);
+    setServicePointRule(DEFAULT_RULES_ANNOUNCEMENT.servicePointRule);
+    setCourtChangeRule(DEFAULT_RULES_ANNOUNCEMENT.courtChangeRule);
+    setVerificationRule(DEFAULT_RULES_ANNOUNCEMENT.verificationRule);
+    setRosterLockRule(DEFAULT_RULES_ANNOUNCEMENT.rosterLockRule);
+    setArrivalRule(DEFAULT_RULES_ANNOUNCEMENT.arrivalRule);
+    setWoCallRule(DEFAULT_RULES_ANNOUNCEMENT.woCallRule);
+    setScheduleComplianceRule(DEFAULT_RULES_ANNOUNCEMENT.scheduleComplianceRule);
+    setRefereeFinalRule(DEFAULT_RULES_ANNOUNCEMENT.refereeFinalRule);
+  };
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFeedback(null);
@@ -101,20 +145,37 @@ export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
       court_count: Number(courtCount),
       rules_config: {
         group_race_to: Number(groupRaceTo),
-        playoff_race_to: Number(playoffRaceTo),
+        playoff_race_to: initialRules.playoff_race_to,
         qf_race_to: Number(qfRaceTo),
         sf_race_to: Number(sfRaceTo),
         third_place_race_to: Number(thirdPlaceRaceTo),
         final_race_to: Number(finalRaceTo),
         golden_point: goldenPoint,
+        announcement: {
+          categoryLabel,
+          formatDescription,
+          servicePointRule,
+          courtChangeRule,
+          verificationRule,
+          rosterLockRule,
+          arrivalMinutes: Number(arrivalMinutes),
+          arrivalRule,
+          woCallRule,
+          scheduleComplianceRule,
+          refereeFinalRule,
+        },
       },
     };
 
     startTransition(async () => {
       const result = await updateTournamentSettingsAction(payload);
       if (!result.ok) {
+        const nextErrors = result.fieldErrors ?? {};
+        if (Object.keys(nextErrors).some((key) => key.startsWith('rules_config.announcement.'))) {
+          setIsAnnouncementOpen(true);
+        }
         setFeedback({ type: 'error', message: result.error });
-        setFieldErrors(result.fieldErrors ?? {});
+        setFieldErrors(nextErrors);
         return;
       }
 
@@ -129,12 +190,6 @@ export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
       label: copy.admin.settings.groupRaceTo,
       value: groupRaceTo,
       onChange: setGroupRaceTo,
-    },
-    {
-      key: 'rules_config.playoff_race_to',
-      label: copy.admin.settings.playoffRaceTo,
-      value: playoffRaceTo,
-      onChange: setPlayoffRaceTo,
     },
     {
       key: 'rules_config.qf_race_to',
@@ -162,6 +217,72 @@ export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
     },
   ] as const;
 
+  const announcementTextareaFields = [
+    {
+      key: 'rules_config.announcement.formatDescription',
+      label: copy.admin.settings.announcement.formatDescriptionLabel,
+      rows: 2,
+      value: formatDescription,
+      onChange: setFormatDescription,
+    },
+    {
+      key: 'rules_config.announcement.servicePointRule',
+      label: copy.admin.settings.announcement.servicePointRuleLabel,
+      rows: 3,
+      value: servicePointRule,
+      onChange: setServicePointRule,
+    },
+    {
+      key: 'rules_config.announcement.courtChangeRule',
+      label: copy.admin.settings.announcement.courtChangeRuleLabel,
+      rows: 2,
+      value: courtChangeRule,
+      onChange: setCourtChangeRule,
+    },
+    {
+      key: 'rules_config.announcement.verificationRule',
+      label: copy.admin.settings.announcement.verificationRuleLabel,
+      rows: 2,
+      value: verificationRule,
+      onChange: setVerificationRule,
+    },
+    {
+      key: 'rules_config.announcement.rosterLockRule',
+      label: copy.admin.settings.announcement.rosterLockRuleLabel,
+      rows: 3,
+      value: rosterLockRule,
+      onChange: setRosterLockRule,
+    },
+    {
+      key: 'rules_config.announcement.arrivalRule',
+      label: copy.admin.settings.announcement.arrivalRuleLabel,
+      rows: 3,
+      value: arrivalRule,
+      onChange: setArrivalRule,
+    },
+    {
+      key: 'rules_config.announcement.woCallRule',
+      label: copy.admin.settings.announcement.woCallRuleLabel,
+      rows: 3,
+      value: woCallRule,
+      onChange: setWoCallRule,
+    },
+    {
+      key: 'rules_config.announcement.scheduleComplianceRule',
+      label: copy.admin.settings.announcement.scheduleComplianceRuleLabel,
+      rows: 2,
+      value: scheduleComplianceRule,
+      onChange: setScheduleComplianceRule,
+    },
+    {
+      key: 'rules_config.announcement.refereeFinalRule',
+      label: copy.admin.settings.announcement.refereeFinalRuleLabel,
+      rows: 2,
+      value: refereeFinalRule,
+      onChange: setRefereeFinalRule,
+    },
+  ] as const;
+
   return (
     <section aria-labelledby={`${baseId}-heading`} className="space-y-4">
       <div>
@@ -178,7 +299,7 @@ export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
           className={`rounded-md border border-l-4 px-4 py-3 text-xs font-semibold ${
             feedback.type === 'success'
               ? 'border-emerald-200 border-l-success bg-emerald-50 text-success'
-              : 'border-red-200 border-l-danger bg-red-50 text-danger'
+              : 'border-berry-border border-l-danger bg-berry-tint text-danger'
           }`}
         >
           {feedback.message}
@@ -193,7 +314,7 @@ export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
       >
         {/* Main Tournament Metadata Card (overflow-visible so DatePicker/TimePicker popovers layer cleanly) */}
         <div className="rounded-md border border-border bg-surface-elevated">
-          <div className="rounded-t-md bg-court-navy px-4 py-3 text-xs font-bold tracking-tight text-white">
+          <div className="rounded-t-md bg-pine px-4 py-3 text-xs font-bold tracking-tight text-white">
             {copy.admin.settings.metadataSection}
           </div>
 
@@ -319,20 +440,20 @@ export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
                     <div
                       role="status"
                       aria-live="polite"
-                      className="flex h-11 items-center justify-between gap-2 rounded border border-court-navy bg-court-navy px-3.5 text-white"
+                      className="flex h-11 items-center justify-between gap-2 rounded border border-pine bg-pine px-3.5 text-white"
                     >
-                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-300">
-                        <Eye aria-hidden="true" className="h-3.5 w-3.5 text-optic-lime" />
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-200">
+                        <Eye aria-hidden="true" className="h-3.5 w-3.5 text-champagne" />
                         <span>{copy.admin.settings.timeRangePreviewPrefix}:</span>
                       </span>
-                      <span className="font-scoreboard text-xs font-bold text-optic-lime">
+                      <span className="font-scoreboard text-xs font-bold text-champagne">
                         {derivedTimeRangeLabel}
                       </span>
                     </div>
                   ) : (
                     <div
                       role="alert"
-                      className="flex h-11 items-center gap-2 rounded border border-red-200 bg-red-50 px-3 text-xs font-semibold text-danger"
+                      className="flex h-11 items-center gap-2 rounded border border-berry-border bg-berry-tint px-3 text-xs font-semibold text-danger"
                     >
                       <AlertCircle aria-hidden="true" className="h-4 w-4 shrink-0" />
                       <span className="truncate">{copy.validation.endMustBeAfterStart}</span>
@@ -403,14 +524,14 @@ export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
           </div>
         </div>
 
-        {/* Race-To Rules Configuration Fieldset */}
+        {/* Active PDF Stages Race-To Rules Configuration Fieldset */}
         <fieldset className="overflow-hidden rounded-md border border-border bg-surface-elevated">
-          <legend className="w-full bg-court-navy px-4 py-3 text-xs font-bold tracking-tight text-white">
+          <legend className="w-full bg-pine px-4 py-3 text-xs font-bold tracking-tight text-white">
             {copy.admin.settings.rulesHeading}
           </legend>
 
           <div className="space-y-4 p-4 sm:p-6">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
               {raceFields.map((field) => {
                 const inputId = `${baseId}-${field.key}`;
                 const errorMsg = fieldErrors[field.key];
@@ -453,7 +574,7 @@ export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
                 type="checkbox"
                 checked={goldenPoint}
                 onChange={(e) => setGoldenPoint(e.target.checked)}
-                className="h-5 w-5 rounded border-border accent-court-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-court-blue"
+                className="h-5 w-5 rounded border-border accent-pine focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-court-blue"
               />
               <label
                 htmlFor={`${baseId}-golden-point`}
@@ -465,11 +586,174 @@ export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
           </div>
         </fieldset>
 
+        {/* Collapsible Structured Official Rules Announcement Editor (persisted into rules_config JSONB) */}
+        <section className="overflow-hidden rounded-md border border-border bg-surface-elevated">
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-pine px-4 py-3 text-white">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <ScrollText aria-hidden="true" className="h-4 w-4 shrink-0 text-champagne" />
+              <h3 className="text-xs font-bold tracking-tight text-white">
+                {copy.admin.settings.announcement.sectionHeading}
+              </h3>
+              <span className="inline-flex h-5 items-center rounded border border-berry-border bg-berry-tint px-2 text-[10px] font-bold leading-none text-berry">
+                {copy.admin.settings.announcement.sectionBadge}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              aria-expanded={isAnnouncementOpen}
+              aria-controls={announcementPanelId}
+              onClick={() => setIsAnnouncementOpen((prev) => !prev)}
+              className="inline-flex h-8 items-center gap-1.5 rounded border border-white/20 bg-pine-elevated px-3 text-xs font-semibold text-white transition-colors hover:border-champagne hover:text-champagne focus-visible:outline-2 focus-visible:outline-champagne"
+            >
+              <span>
+                {isAnnouncementOpen
+                  ? copy.admin.settings.announcement.collapseButton
+                  : copy.admin.settings.announcement.expandButton}
+              </span>
+              <ChevronDown
+                aria-hidden="true"
+                className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                  isAnnouncementOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+          </div>
+
+          <AnimatePresence initial={false}>
+            {isAnnouncementOpen ? (
+              <motion.div
+                id={announcementPanelId}
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                className="overflow-hidden"
+              >
+                <div className="space-y-4 p-4 sm:p-6">
+                  <div className="flex flex-col justify-between gap-3 border-b border-border-subtle pb-4 sm:flex-row sm:items-center">
+                    <p className="text-xs leading-relaxed text-ink-muted">
+                      {copy.admin.settings.announcement.sectionDescription}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleResetAnnouncementDefaults}
+                      className="inline-flex h-9 shrink-0 items-center gap-1.5 self-start rounded border border-border bg-surface-subtle px-3 text-xs font-semibold text-ink transition-colors hover:border-pine/45 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-court-blue sm:self-auto"
+                    >
+                      <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />
+                      <span>{copy.admin.settings.announcement.resetDefaultsButton}</span>
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor={`${baseId}-category-label`}
+                        className="block text-xs font-semibold text-ink"
+                      >
+                        {copy.admin.settings.announcement.categoryLabel}
+                      </label>
+                      <input
+                        id={`${baseId}-category-label`}
+                        name="rules_config.announcement.categoryLabel"
+                        type="text"
+                        required
+                        value={categoryLabel}
+                        onChange={(e) => {
+                          setCategoryLabel(e.target.value);
+                          clearFieldError('rules_config.announcement.categoryLabel');
+                        }}
+                        aria-invalid={Boolean(
+                          fieldErrors['rules_config.announcement.categoryLabel'],
+                        )}
+                        className={UNIFORM_INPUT_CLASS}
+                      />
+                      {fieldErrors['rules_config.announcement.categoryLabel'] ? (
+                        <p className="text-xs font-medium text-danger">
+                          {fieldErrors['rules_config.announcement.categoryLabel']}
+                        </p>
+                      ) : null}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor={`${baseId}-arrival-minutes`}
+                        className="block text-xs font-semibold text-ink"
+                      >
+                        {copy.admin.settings.announcement.arrivalMinutesLabel}
+                      </label>
+                      <input
+                        id={`${baseId}-arrival-minutes`}
+                        name="rules_config.announcement.arrivalMinutes"
+                        type="number"
+                        min={1}
+                        step={1}
+                        required
+                        inputMode="numeric"
+                        value={arrivalMinutes}
+                        onChange={(e) => {
+                          setArrivalMinutes(e.target.value);
+                          clearFieldError('rules_config.announcement.arrivalMinutes');
+                        }}
+                        aria-invalid={Boolean(
+                          fieldErrors['rules_config.announcement.arrivalMinutes'],
+                        )}
+                        className={`font-scoreboard ${UNIFORM_INPUT_CLASS}`}
+                      />
+                      {fieldErrors['rules_config.announcement.arrivalMinutes'] ? (
+                        <p className="text-xs font-medium text-danger">
+                          {fieldErrors['rules_config.announcement.arrivalMinutes']}
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    {announcementTextareaFields.map((field) => {
+                      const textareaId = `${baseId}-${field.key}`;
+                      const errorMsg = fieldErrors[field.key];
+                      return (
+                        <div key={field.key} className="space-y-1.5">
+                          <label
+                            htmlFor={textareaId}
+                            className="block text-xs font-semibold text-ink"
+                          >
+                            {field.label}
+                          </label>
+                          <textarea
+                            id={textareaId}
+                            name={field.key}
+                            rows={field.rows}
+                            required
+                            value={field.value}
+                            onChange={(e) => {
+                              field.onChange(e.target.value);
+                              clearFieldError(field.key);
+                            }}
+                            aria-invalid={Boolean(errorMsg)}
+                            aria-describedby={errorMsg ? `${textareaId}-err` : undefined}
+                            className={UNIFORM_TEXTAREA_CLASS}
+                          />
+                          {errorMsg ? (
+                            <p id={`${textareaId}-err`} className="text-xs font-medium text-danger">
+                              {errorMsg}
+                            </p>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
+        </section>
+
         <div className="flex justify-end">
           <button
             type="submit"
             disabled={isPending}
-            className="inline-flex h-11 items-center justify-center gap-2 rounded bg-court-navy px-5 text-sm font-bold text-white transition-colors duration-150 ease-out hover:bg-court-navy-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-court-blue disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex h-11 items-center justify-center gap-2 rounded bg-pine px-5 text-sm font-bold text-white transition-colors duration-150 ease-out hover:bg-pine-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-court-blue disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isPending ? (
               <>

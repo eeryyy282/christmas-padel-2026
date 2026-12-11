@@ -3,7 +3,8 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config as loadDotenv } from 'dotenv';
 import { createClient } from '@supabase/supabase-js';
-import type { Database, MatchStage, RulesConfig } from '../src/lib/supabase/types';
+import { DEFAULT_RULES_ANNOUNCEMENT } from '../src/lib/public-helpers';
+import type { Database, Json, MatchStage, RulesConfig } from '../src/lib/supabase/types';
 
 export interface RundownSeedItem {
   sort_order: number;
@@ -35,21 +36,21 @@ export interface KnockoutMatchSeedItem {
 
 export const DEFAULT_RULES_CONFIG: RulesConfig = {
   group_race_to: 4,
-  playoff_race_to: 3,
   qf_race_to: 4,
-  sf_race_to: 5,
-  third_place_race_to: 5,
+  sf_race_to: 4,
+  third_place_race_to: 4,
   final_race_to: 6,
   golden_point: true,
+  announcement: DEFAULT_RULES_ANNOUNCEMENT,
 };
 
 export const TOURNAMENT_SEED = {
   slug: 'padel-reserve-mini-tournament-2026-12-12',
-  title: 'Mini Turnamen Padel',
+  title: 'Christmas Mini Tournament Padel Beginner 2026',
   venue: 'Padel Reserve',
   event_date: '2026-12-12',
-  time_range_label: '12.00 - 20.20 WIB',
-  format_label: 'Round Robin + Knockout (4 Court)',
+  time_range_label: '12.00 - 18.00 WIB',
+  format_label: 'Ladies Beginner · 4 Pool Round Robin + Knockout',
   court_count: 4,
   rules_config: DEFAULT_RULES_CONFIG,
   is_active: true,
@@ -88,16 +89,16 @@ export const RUNDOWN_SEEDS: readonly RundownSeedItem[] = [
     '12:00',
     '12:40',
     'Registrasi Ulang & Check-in',
-    'Verifikasi peserta, pembagian gelang/nomor pasangan, dan konfirmasi pool.',
-    'Lobby / Meja Registrasi',
-    'Tim Registrasi',
+    'Registrasi ulang peserta (hadir minimal 45 menit sebelum jadwal tanding) dan verifikasi Dewan Pengawas.',
+    'Lobby / Meja Panitia',
+    'Tim Registrasi & Pengawas',
   ),
   createRundownSeed(
     2,
     '12:40',
     '12:55',
-    'Opening, Briefing & Warm-up',
-    'Sambutan pembuka, penjelasan peraturan race-to & golden point, serta pemanasan.',
+    'Opening, Briefing Peraturan & Warm-up',
+    'Sambutan pembuka, penjelasan sistem Golden Point & perpindahan sisi skor ganjil, serta pemanasan.',
     'Court 1 - 4',
     'MC & Head Referee',
   ),
@@ -106,88 +107,61 @@ export const RUNDOWN_SEEDS: readonly RundownSeedItem[] = [
     '12:55',
     '13:00',
     'Persiapan Masuk Lapangan',
-    'Pemanggilan pasangan sesi 1 menuju lapangan masing-masing.',
+    'Pemanggilan pasangan Pool A, B, C, dan D menuju lapangan masing-masing (toleransi WO 3 x 3 menit).',
     'Court 1 - 4',
     'Court Marshall',
   ),
   createRundownSeed(
     4,
     '13:00',
-    '14:45',
-    'Babak Penyisihan - Sesi 1 (GRUP A, B, C dan D)',
-    'Pertandingan round-robin Grup A, B, C, dan D (Race to 4, Golden Point).',
+    '15:30',
+    'Babak Penyisihan Round Robin (Pool A, B, C & D)',
+    'Pertandingan fase grup 4 Pool (Race to 4, Golden Point, pindah sisi tiap jumlah poin ganjil).',
     'Court 1 - 4',
     'Scorekeeper & Wasit',
   ),
   createRundownSeed(
     5,
-    '14:45',
-    '16:00',
-    'Babak Penyisihan - Sesi 2 (GRUP E & F)',
-    'Pertandingan round-robin Grup E dan F (Race to 4, Golden Point).',
-    'Court 1 - 4',
-    'Scorekeeper & Wasit',
-  ),
-  createRundownSeed(
-    6,
-    '16:00',
-    '16:20',
-    'Door Prize dan Pengisian Bracket Knockout',
-    'Pembagian door prize dan rekapitulasi klasemen akhir fase grup ke bagan knockout.',
-    'Area Lounge',
-    'MC & Panitia Pertandingan',
-  ),
-  createRundownSeed(
-    7,
-    '16:20',
-    '17:15',
-    'Babak Penyisihan - Grup Runner Up',
-    'Play-Off 6 Runner-Up grup (PO-1, PO-2, PO-3; Race to 3) memperebutkan 2 tiket terbaik ke 8 Besar.',
-    'Court 1 - 3',
-    'Scorekeeper & Wasit',
-  ),
-  createRundownSeed(
-    8,
-    '17:15',
-    '18:00',
-    'Istirahat, Refreshment & Pengumuman 8 Besar',
-    'Waktu istirahat peserta, konsumsi, dan pengumuman resmi bagan Quarter Final.',
+    '15:30',
+    '15:50',
+    'Rekapitulasi Klasemen Pool & Pengumuman 8 Besar',
+    'Penentuan Juara Pool dan Runner-Up berdasarkan Win, Head-to-Head, dan Persentase Game (%).',
     'Area Lounge',
     'Panitia & Head Referee',
   ),
   createRundownSeed(
-    9,
-    '18:00',
-    '18:30',
+    6,
+    '15:50',
+    '16:30',
     'Babak Quarter Final (8 Besar)',
-    'Pertandingan QF-1 sampai QF-4 secara serentak (Race to 4, Golden Point).',
+    'Pertandingan QF-1 s/d QF-4 secara serentak di 4 lapangan (Race to 4, Golden Point).',
     'Court 1 - 4',
     'Scorekeeper & Wasit',
   ),
   createRundownSeed(
-    10,
-    '18:30',
-    '19:00',
+    7,
+    '16:30',
+    '17:05',
     'Babak Semi Final (4 Besar)',
-    'Pertandingan SF-1 dan SF-2 (Race to 5, Golden Point).',
+    'Pertandingan SF-1 dan SF-2 memperebutkan tiket Grand Final (Race to 4, Golden Point).',
     'Court 1 - 2',
     'Scorekeeper & Wasit',
   ),
   createRundownSeed(
-    11,
-    '19:00',
-    '20:00',
-    'FINAL & Perebutan Juara 3',
-    'Perebutan Juara 3 (Race to 5) dan Grand Final (Race to 6, Golden Point).',
+    8,
+    '17:05',
+    '17:45',
+    'Grand Final & Perebutan Juara 3',
+    'Perebutan Juara 3 (Race to 4) di Court 2 dan Grand Final (Race to 6, Golden Point) di Court 1.',
     'Court 1 - 2',
     'Head Referee & Wasit',
   ),
   createRundownSeed(
-    12,
-    '20:00',
-    '20:20',
+    9,
+    '17:45',
+    '18:00',
     'Awarding, Foto Bersama & Closing',
-    'Penyerahan trofi Juara 1, 2, dan 3, sesi foto bersama, dan penutupan acara.',
+    'Penyerahan trofi Juara 1, 2, dan 3 kategori Ladies Beginner (Women), foto bersama, dan penutupan.',
     'Center Court / Podium',
     'MC & Panitia',
   ),
@@ -198,8 +172,6 @@ export const POOL_SEEDS: readonly PoolSeedItem[] = [
   { code: 'B', name: 'POOL B', sort_order: 2 },
   { code: 'C', name: 'POOL C', sort_order: 3 },
   { code: 'D', name: 'POOL D', sort_order: 4 },
-  { code: 'E', name: 'POOL E', sort_order: 5 },
-  { code: 'F', name: 'POOL F', sort_order: 6 },
 ];
 
 export const TEAM_SLOTS_PER_POOL = [1, 2, 3, 4] as const;
@@ -210,44 +182,14 @@ export function buildPlaceholderTeamName(poolCode: string, slotNumber: number): 
 
 export const KNOCKOUT_MATCH_SEEDS: readonly KnockoutMatchSeedItem[] = [
   {
-    match_code: 'PO-1',
-    stage: 'playoff',
-    label: 'MATCH PO-1',
-    court_name: 'Court 1',
-    race_to: DEFAULT_RULES_CONFIG.playoff_race_to,
-    team_a_placeholder: 'RU Grup A',
-    team_b_placeholder: 'RU Grup B',
-    sort_order: 1,
-  },
-  {
-    match_code: 'PO-2',
-    stage: 'playoff',
-    label: 'MATCH PO-2',
-    court_name: 'Court 2',
-    race_to: DEFAULT_RULES_CONFIG.playoff_race_to,
-    team_a_placeholder: 'RU Grup C',
-    team_b_placeholder: 'RU Grup D',
-    sort_order: 2,
-  },
-  {
-    match_code: 'PO-3',
-    stage: 'playoff',
-    label: 'MATCH PO-3',
-    court_name: 'Court 3',
-    race_to: DEFAULT_RULES_CONFIG.playoff_race_to,
-    team_a_placeholder: 'RU Grup E',
-    team_b_placeholder: 'RU Grup F',
-    sort_order: 3,
-  },
-  {
     match_code: 'QF-1',
     stage: 'qf',
     label: 'QUARTER FINAL 1',
     court_name: 'Court 1',
     race_to: DEFAULT_RULES_CONFIG.qf_race_to,
-    team_a_placeholder: 'Juara Grup #1',
-    team_b_placeholder: 'Pemenang PO #1',
-    sort_order: 4,
+    team_a_placeholder: 'Juara Pool A',
+    team_b_placeholder: 'Runner-Up Pool B',
+    sort_order: 1,
   },
   {
     match_code: 'QF-2',
@@ -255,9 +197,9 @@ export const KNOCKOUT_MATCH_SEEDS: readonly KnockoutMatchSeedItem[] = [
     label: 'QUARTER FINAL 2',
     court_name: 'Court 2',
     race_to: DEFAULT_RULES_CONFIG.qf_race_to,
-    team_a_placeholder: 'Juara Grup #4',
-    team_b_placeholder: 'Juara Grup #5',
-    sort_order: 5,
+    team_a_placeholder: 'Juara Pool C',
+    team_b_placeholder: 'Runner-Up Pool D',
+    sort_order: 2,
   },
   {
     match_code: 'QF-3',
@@ -265,9 +207,9 @@ export const KNOCKOUT_MATCH_SEEDS: readonly KnockoutMatchSeedItem[] = [
     label: 'QUARTER FINAL 3',
     court_name: 'Court 3',
     race_to: DEFAULT_RULES_CONFIG.qf_race_to,
-    team_a_placeholder: 'Juara Grup #3',
-    team_b_placeholder: 'Juara Grup #6',
-    sort_order: 6,
+    team_a_placeholder: 'Juara Pool B',
+    team_b_placeholder: 'Runner-Up Pool A',
+    sort_order: 3,
   },
   {
     match_code: 'QF-4',
@@ -275,9 +217,9 @@ export const KNOCKOUT_MATCH_SEEDS: readonly KnockoutMatchSeedItem[] = [
     label: 'QUARTER FINAL 4',
     court_name: 'Court 4',
     race_to: DEFAULT_RULES_CONFIG.qf_race_to,
-    team_a_placeholder: 'Juara Grup #2',
-    team_b_placeholder: 'Pemenang PO #2',
-    sort_order: 7,
+    team_a_placeholder: 'Juara Pool D',
+    team_b_placeholder: 'Runner-Up Pool C',
+    sort_order: 4,
   },
   {
     match_code: 'SF-1',
@@ -287,7 +229,7 @@ export const KNOCKOUT_MATCH_SEEDS: readonly KnockoutMatchSeedItem[] = [
     race_to: DEFAULT_RULES_CONFIG.sf_race_to,
     team_a_placeholder: 'Pemenang QF-1',
     team_b_placeholder: 'Pemenang QF-2',
-    sort_order: 8,
+    sort_order: 5,
   },
   {
     match_code: 'SF-2',
@@ -297,7 +239,7 @@ export const KNOCKOUT_MATCH_SEEDS: readonly KnockoutMatchSeedItem[] = [
     race_to: DEFAULT_RULES_CONFIG.sf_race_to,
     team_a_placeholder: 'Pemenang QF-3',
     team_b_placeholder: 'Pemenang QF-4',
-    sort_order: 9,
+    sort_order: 6,
   },
   {
     match_code: '3RD',
@@ -307,7 +249,7 @@ export const KNOCKOUT_MATCH_SEEDS: readonly KnockoutMatchSeedItem[] = [
     race_to: DEFAULT_RULES_CONFIG.third_place_race_to,
     team_a_placeholder: 'Kalah SF-1',
     team_b_placeholder: 'Kalah SF-2',
-    sort_order: 10,
+    sort_order: 7,
   },
   {
     match_code: 'FINAL',
@@ -317,7 +259,7 @@ export const KNOCKOUT_MATCH_SEEDS: readonly KnockoutMatchSeedItem[] = [
     race_to: DEFAULT_RULES_CONFIG.final_race_to,
     team_a_placeholder: 'Pemenang SF-1',
     team_b_placeholder: 'Pemenang SF-2',
-    sort_order: 11,
+    sort_order: 8,
   },
 ];
 
@@ -385,7 +327,7 @@ async function seedPadelEvent(options: { reset: boolean }): Promise<void> {
         time_range_label: TOURNAMENT_SEED.time_range_label,
         format_label: TOURNAMENT_SEED.format_label,
         court_count: TOURNAMENT_SEED.court_count,
-        rules_config: TOURNAMENT_SEED.rules_config,
+        rules_config: TOURNAMENT_SEED.rules_config as unknown as Json,
         is_active: TOURNAMENT_SEED.is_active,
         updated_at: new Date().toISOString(),
       },
@@ -402,7 +344,7 @@ async function seedPadelEvent(options: { reset: boolean }): Promise<void> {
 
   const tournamentId = tournament.id;
 
-  // 1. Seed 12 rundown items idempotently by sort_order
+  // 1. Seed 9 normalized 4-pool rundown items idempotently by sort_order
   const { data: existingRundown, error: existingRundownError } = await supabase
     .from('rundown_items')
     .select('id, sort_order')
@@ -465,7 +407,7 @@ async function seedPadelEvent(options: { reset: boolean }): Promise<void> {
     `[SEED] Rundown synced (${RUNDOWN_SEEDS.length} items total; ${rundownToInsert.length} newly inserted).`,
   );
 
-  // 2. Seed 6 pools idempotently by (tournament_id, code)
+  // 2. Seed 4 pools (POOL A through POOL D) idempotently by (tournament_id, code)
   const { data: pools, error: poolsError } = await supabase
     .from('pools')
     .upsert(
@@ -488,7 +430,7 @@ async function seedPadelEvent(options: { reset: boolean }): Promise<void> {
   const poolIdByCode = new Map<string, string>(pools.map((pool) => [pool.code, pool.id]));
   console.info(`[SEED] Pools synced (${pools.length} pools).`);
 
-  // 3. Seed 4 editable placeholder pairs per pool (24 total) without overwriting edited team names
+  // 3. Seed 4 editable placeholder pairs per pool (16 total; Admin can add a 5th in Task 3B)
   const { data: existingTeams, error: existingTeamsError } = await supabase
     .from('teams')
     .select('id, pool_id, slot_number')
@@ -542,7 +484,7 @@ async function seedPadelEvent(options: { reset: boolean }): Promise<void> {
     `[SEED] Placeholder teams synced (${POOL_SEEDS.length * TEAM_SLOTS_PER_POOL.length} slots total; ${teamsToInsert.length} newly inserted).`,
   );
 
-  // 4. Seed 11 knockout match slots idempotently by (tournament_id, match_code)
+  // 4. Seed 8 direct knockout match slots idempotently by (tournament_id, match_code)
   const { data: existingMatches, error: existingMatchesError } = await supabase
     .from('matches')
     .select('match_code')

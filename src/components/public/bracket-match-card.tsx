@@ -13,28 +13,28 @@ function getStatusBadgeMeta(
     case 'ongoing':
       return {
         label: copy.knockout.matchStatus.ongoing,
-        className: 'bg-optic-lime font-bold text-court-navy',
+        className: 'bg-champagne font-bold text-pine',
       };
     case 'completed':
       return {
         label: copy.knockout.matchStatus.completed,
         className: isDarkHeader
-          ? 'border border-optic-lime/40 bg-court-navy-elevated font-semibold text-optic-lime'
-          : 'border border-emerald-200 bg-emerald-50 font-semibold text-success',
+          ? 'border border-champagne/45 bg-pine-elevated font-semibold text-champagne'
+          : 'border border-emerald-200 bg-emerald-50 font-semibold text-pine',
       };
     case 'walkover':
       return {
         label: copy.knockout.matchStatus.walkover,
         className: isDarkHeader
-          ? 'border border-amber-400/40 bg-court-navy-elevated font-semibold text-amber-300'
-          : 'border border-amber-200 bg-amber-50 font-semibold text-warning',
+          ? 'border border-rose-300/45 bg-pine-elevated font-semibold text-rose-200'
+          : 'border border-berry-border bg-berry-tint font-semibold text-berry',
       };
     case 'scheduled':
     default:
       return {
         label: copy.knockout.matchStatus.scheduled,
         className: isDarkHeader
-          ? 'border border-white/15 bg-court-navy-elevated font-medium text-slate-200'
+          ? 'border border-pine-border bg-pine-elevated font-medium text-stone-200'
           : 'bg-surface-muted font-medium text-ink-muted',
       };
   }
@@ -104,7 +104,7 @@ export function BracketMatchCard({
         onMouseLeave={canTraceTeam ? () => onHoverTeam?.(null) : undefined}
         className={`flex items-center justify-between gap-2 px-3 py-2 transition-colors duration-150 ease-out ${
           isTeamPathHighlighted
-            ? 'bg-blue-50/90 ring-2 ring-inset ring-court-blue'
+            ? 'bg-emerald-50/90 ring-2 ring-inset ring-court-blue'
             : isWinner
               ? 'bg-surface-subtle'
               : 'bg-surface-elevated'
@@ -116,7 +116,7 @@ export function BracketMatchCard({
               display.isPlaceholder
                 ? 'font-normal text-ink-muted'
                 : isTeamPathHighlighted
-                  ? 'font-bold text-court-blue'
+                  ? 'font-bold text-pine'
                   : isWinner
                     ? 'font-bold text-ink'
                     : isLoser
@@ -134,9 +134,9 @@ export function BracketMatchCard({
         <div
           className={`font-scoreboard inline-flex h-7 min-w-[2.25rem] shrink-0 items-center justify-center rounded px-2 text-xs font-bold leading-none ${
             isWinner
-              ? 'bg-court-navy text-optic-lime'
+              ? 'bg-pine text-champagne'
               : isTeamPathHighlighted
-                ? 'border border-court-blue/35 bg-white text-court-navy'
+                ? 'border border-court-blue/35 bg-white text-pine'
                 : 'border border-border-subtle bg-surface text-ink'
           }`}
         >
@@ -152,14 +152,14 @@ export function BracketMatchCard({
         hasPathMatch
           ? 'border-court-blue'
           : isDarkHeader
-            ? 'border-court-navy'
-            : 'border-border hover:border-court-navy/45'
+            ? 'border-pine'
+            : 'border-border hover:border-pine/45'
       }`}
     >
       <header
         className={`flex items-center justify-between gap-2 px-3 py-2 ${
           isDarkHeader
-            ? 'bg-court-navy text-white'
+            ? `bg-pine text-white ${highlight ? 'border-t-2 border-t-champagne' : ''}`
             : 'border-b border-border-subtle bg-surface-subtle text-ink'
         }`}
       >
@@ -172,7 +172,7 @@ export function BracketMatchCard({
             {match.label}
           </div>
           <div
-            className={`truncate text-[11px] ${isDarkHeader ? 'text-slate-300' : 'text-ink-muted'}`}
+            className={`truncate text-[11px] ${isDarkHeader ? 'text-stone-300' : 'text-ink-muted'}`}
           >
             {copy.knockout.raceToPrefix}{' '}
             <span className="font-scoreboard-inline font-semibold">{match.raceTo}</span>

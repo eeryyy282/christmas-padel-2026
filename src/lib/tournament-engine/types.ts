@@ -8,7 +8,7 @@ import type {
 } from '@/lib/supabase/types';
 
 export type TieBreakerResolution =
-  'wins' | 'head_to_head' | 'game_diff' | 'games_won' | 'manual_rank' | 'unresolved';
+  'wins' | 'head_to_head' | 'game_percentage' | 'manual_rank' | 'unresolved';
 
 export interface PoolStandingEntry {
   teamId: string;
@@ -23,6 +23,7 @@ export interface PoolStandingEntry {
   gamesWon: number;
   gamesLost: number;
   gameDiff: number;
+  gamePercentage: number;
   rank: number;
   isManualOverride: boolean;
   overrideNote: string | null;
@@ -47,38 +48,21 @@ export interface PoolWithStandings {
   runnerUp: PoolStandingEntry | null;
 }
 
-export type PlayoffMatchCode = 'PO-1' | 'PO-2' | 'PO-3';
 export type QuarterFinalMatchCode = 'QF-1' | 'QF-2' | 'QF-3' | 'QF-4';
 export type SemiFinalMatchCode = 'SF-1' | 'SF-2';
 export type FinalStageMatchCode = '3RD' | 'FINAL';
 
-export type KnockoutMatchCode =
-  PlayoffMatchCode | QuarterFinalMatchCode | SemiFinalMatchCode | FinalStageMatchCode;
+export type KnockoutMatchCode = QuarterFinalMatchCode | SemiFinalMatchCode | FinalStageMatchCode;
 
-export interface PlayoffCandidate {
-  teamId: string;
-  matchCode: PlayoffMatchCode;
-  playoffScoreWon: number;
-  playoffScoreLost: number;
-  playoffScoreDiff: number;
-  groupWins: number;
-  groupGameDiff: number;
-  groupGamesWon: number;
-  isManualOverride: boolean;
-  rank: number | null;
+export type KnockoutSeedingMode = 'direct_cross_pool';
+
+export interface DirectQuarterFinalSeedSlot {
+  matchCode: QuarterFinalMatchCode;
+  teamAId: string | null;
+  teamBId: string | null;
+  teamAPlaceholder: string;
+  teamBPlaceholder: string;
 }
-
-export interface PlayoffBestTwoResult {
-  isComplete: boolean;
-  completedCount: number;
-  candidates: PlayoffCandidate[];
-  ticketOneTeamId: string | null;
-  ticketTwoTeamId: string | null;
-  requiresManualResolution: boolean;
-  tiedCandidateIds: string[];
-}
-
-export type KnockoutSeedingMode = 'performance' | 'pool_order';
 
 export type BracketValidationErrorCode =
   | 'KNOCKOUT_TIE_NOT_ALLOWED'
@@ -123,7 +107,6 @@ export interface BracketState {
   mode: KnockoutSeedingMode;
   matchesByCode: Record<KnockoutMatchCode, ResolvedKnockoutMatch>;
   orderedMatches: ResolvedKnockoutMatch[];
-  playoffBestTwo: PlayoffBestTwoResult;
   podium: PodiumState;
   validationErrors: BracketValidationError[];
 }

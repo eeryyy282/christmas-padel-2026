@@ -612,4 +612,99 @@ describe('Admin Server Actions — Adversarial Authorization & Chronological Run
       { id: ITEM_2_ID, order: 2 },
     ]);
   });
+
+  it('persists structured official announcement rules inside tournaments.rules_config JSONB cleanly', async () => {
+    const adminProfile = {
+      user_id: ADMIN_USER_ID,
+      full_name: 'Referee One',
+      role: 'super_admin',
+      created_at: '2026-12-10T00:00:00Z',
+    };
+
+    let capturedUpdatePayload: Record<string, unknown> | null = null;
+
+    createServerSupabaseClientMock.mockResolvedValue({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: { id: ADMIN_USER_ID, email: 'admin@padelreserve.id' } },
+          error: null,
+        }),
+      },
+      from: (table: string) => {
+        if (table === 'admin_profiles') {
+          return createAdminProfileQuery(adminProfile);
+        }
+        if (table === 'tournaments') {
+          return {
+            update: (payload: Record<string, unknown>) => {
+              capturedUpdatePayload = payload;
+              return {
+                eq: () => ({
+                  select: () => ({
+                    maybeSingle: vi.fn().mockResolvedValue({
+                      data: {
+                        id: TOURNAMENT_ID,
+                        slug: 'padel-reserve-mini-tournament-2026-12-12',
+                        ...payload,
+                        is_active: true,
+                        created_at: '2026-12-10T00:00:00Z',
+                      },
+                      error: null,
+                    }),
+                  }),
+                }),
+              };
+            },
+          };
+        }
+        throw new Error(`Unexpected table ${table}`);
+      },
+    });
+
+    const res = await updateTournamentSettingsAction({
+      id: TOURNAMENT_ID,
+      title: 'Christmas Mini Tournament Padel Beginner 2026',
+      venue: 'Padel Reserve',
+      event_date: '2026-12-12',
+      time_range_label: '12.00 - 18.00 WIB',
+      format_label: 'Ladies Beginner · 4 Pool Round Robin + Knockout',
+      court_count: 4,
+      rules_config: {
+        group_race_to: 4,
+        qf_race_to: 4,
+        sf_race_to: 4,
+        third_place_race_to: 4,
+        final_race_to: 6,
+        golden_point: true,
+        announcement: {
+          categoryLabel: 'Ladies Beginner (Women)',
+          formatDescription: 'Round Robin dibagi menjadi 4 Pool (4-5 tim).',
+          servicePointRule: 'Tanpa deuce (Golden Point).',
+          courtChangeRule: 'Setiap jumlah poin ganjil (1-2 atau 2-1).',
+          verificationRule: 'Lolos verifikasi Dewan Pengawas.',
+          rosterLockRule: 'Final setelah drawing.',
+          arrivalMinutes: 45,
+          arrivalRule: 'Hadir minimal 45 menit sebelum jadwal.',
+          woCallRule: 'Panggilan 3 x 3 menit (total 9 menit) dinyatakan WO.',
+          scheduleComplianceRule: 'Wajib mematuhi jadwal panitia.',
+          refereeFinalRule: 'Keputusan wasit mutlak.',
+        },
+      },
+    });
+
+    expect(res.ok).toBe(true);
+    expect(capturedUpdatePayload).toMatchObject({
+      title: 'Christmas Mini Tournament Padel Beginner 2026',
+      rules_config: expect.objectContaining({
+        sf_race_to: 4,
+        final_race_to: 6,
+        announcement: expect.objectContaining({
+          categoryLabel: 'Ladies Beginner (Women)',
+          arrivalMinutes: 45,
+        }),
+      }),
+    });
+    expect(revalidatePathMock).toHaveBeenCalledWith('/');
+    expect(revalidatePathMock).toHaveBeenCalledWith('/admin');
+  });
 });

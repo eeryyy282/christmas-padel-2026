@@ -1,13 +1,13 @@
 export const id = {
   meta: {
     siteName: 'Padel Reserve Tournament Hub',
-    title: 'Mini Turnamen Padel — Padel Reserve',
+    title: 'Christmas Mini Tournament Padel Beginner 2026 — Padel Reserve',
     titleTemplate: '%s | Padel Reserve Tournament Hub',
     description:
-      'Portal informasi langsung Mini Turnamen Padel di Padel Reserve: jadwal pertandingan, klasemen pool, dan bagan babak gugur secara real-time.',
-    ogTitle: 'Mini Turnamen Padel — Padel Reserve',
+      'Portal informasi resmi Christmas Mini Tournament Padel Beginner 2026 (Ladies Beginner / Women) di Padel Reserve: jadwal pertandingan, klasemen 4 pool, bagan 8 Besar, dan peraturan resmi.',
+    ogTitle: 'Christmas Mini Tournament Padel Beginner 2026 — Padel Reserve',
     ogDescription:
-      'Pantau jadwal sesi, klasemen pool A–F, dan bagan knockout Mini Turnamen Padel di Padel Reserve secara langsung.',
+      'Pantau jadwal sesi, klasemen Pool A–D, bagan knockout 8 Besar, dan peraturan resmi Ladies Beginner di Padel Reserve secara langsung.',
     locale: 'id_ID',
   },
 
@@ -44,6 +44,7 @@ export const id = {
 
   header: {
     eyebrow: 'Padel Reserve · Pusat Skor Resmi',
+    defaultCategoryBadge: 'Ladies Beginner (Women)',
     activeSessionPrefix: 'Sedang Berlangsung',
     nextSessionPrefix: 'Sesi Berikutnya',
     courtsLabel: 'Lapangan',
@@ -52,8 +53,9 @@ export const id = {
     goldenPointLabel: 'Golden Point',
     viewRules: 'Lihat Aturan Main',
     hideRules: 'Tutup Aturan Main',
-    rulesPopoverTitle: 'Aturan Poin Pertandingan',
-    goldenPointActiveNote: 'Golden Point (No-Ad) berlaku di semua babak',
+    openFullRules: 'Buka Peraturan Lengkap',
+    rulesPopoverTitle: 'Ringkasan Skema Skor (Race-To)',
+    goldenPointActiveNote: 'Golden Point (tanpa deuce) berlaku di semua babak',
     goldenPointInactiveNote: 'Deuce standar berlaku di semua babak',
     adminLink: 'Panel Admin',
     connectionLabel: 'Status koneksi langsung',
@@ -69,17 +71,15 @@ export const id = {
       eventCompleted: 'Seluruh Sesi Selesai',
     },
     raceToShort: {
-      group: 'Grup',
-      playoff: 'Play-Off',
-      qf: 'QF',
-      sf: 'SF',
+      group: 'Pool',
+      qf: '8 Besar',
+      sf: 'Semi Final',
       thirdPlace: 'Juara 3',
       final: 'Final',
       prefix: 'RT',
     },
     raceToStages: {
-      group: 'Fase Grup (Round-Robin)',
-      playoff: 'Play-Off Runner-Up',
+      group: 'Fase Grup (Pool A–D)',
       qf: 'Quarter Final (8 Besar)',
       sf: 'Semi Final (4 Besar)',
       thirdPlace: 'Perebutan Juara 3',
@@ -93,6 +93,7 @@ export const id = {
     rundown: 'Jadwal',
     pools: 'Pool & Grup',
     knockout: 'Knockout',
+    rules: 'Peraturan',
   },
 
   publicStates: {
@@ -146,7 +147,7 @@ export const id = {
     tableCaptionPrefix: 'Klasemen sementara',
     matchesProgressLabel: 'Pertandingan',
     matchesShortLabel: 'Laga',
-    searchPlaceholder: 'Cari tim, pemain, atau slot (A1–F4)...',
+    searchPlaceholder: 'Cari tim, pemain, atau slot (A1–D5)...',
     searchAriaLabel: 'Cari pasangan atau pemain di seluruh pool',
     clearSearchAria: 'Hapus kata kunci pencarian',
     searchResultCountSuffix: 'pasangan cocok',
@@ -155,18 +156,22 @@ export const id = {
       'Tidak ditemukan tim, nama pemain, atau kode slot yang sesuai dengan pencarian.',
     resetSearchButton: 'Tampilkan Semua Pool',
     infoButtonLabel: 'Keterangan',
-    infoPopoverTitle: 'Keterangan Kolom Klasemen',
+    infoPopoverTitle: 'Keterangan Kolom & Rumus Klasemen',
     columnDescriptions: {
       played: 'Jumlah laga selesai dimainkan',
-      wins: 'Jumlah kemenangan (termasuk WO)',
+      wins: 'Jumlah kemenangan (kriteria utama)',
       losses: 'Jumlah kekalahan',
-      gameDiff: 'Selisih game menang dikurangi kalah',
+      gamePercentage: 'Persentase kemenangan game (penentu seri 3+ tim)',
     },
+    formulaTitle: 'Rumus Resmi Persentase Game (%)',
+    formulaExpression: '(Game Menang / (Game Menang + Game Kalah)) × 100',
+    tieBreakerOrderLabel:
+      'Urutan tie-break: 1. Kemenangan (W) · 2. Head-to-Head (2 tim seri) · 3. Persentase Game (%)',
     pathway: {
-      winnerBadge: 'Juara Grup',
+      winnerBadge: 'Juara Pool',
       winnerTarget: '8 Besar',
       runnerUpBadge: 'Runner-Up',
-      runnerUpTarget: 'Play-Off',
+      runnerUpTarget: '8 Besar',
     },
     columns: {
       rank: '#',
@@ -174,13 +179,14 @@ export const id = {
       played: 'M',
       wins: 'W',
       losses: 'L',
+      gamePercentage: '%',
       gameDiff: 'GD',
       gamesWon: 'GW',
       gamesLost: 'GL',
     },
     badges: {
-      groupWinner: 'Juara Grup',
-      playoffRunnerUp: 'Play-Off RU',
+      groupWinner: 'Juara Pool',
+      runnerUpQualified: 'Runner-Up Pool',
       manualOverride: 'Penyesuaian Manual',
       refereeDecision: 'Perlu Keputusan Wasit',
     },
@@ -192,40 +198,24 @@ export const id = {
   },
 
   knockout: {
-    title: 'Bagan Knockout',
+    title: 'Bagan Knockout (8 Besar)',
     viewFullBracket: 'Lihat Bagan Lengkap',
     viewByStage: 'Tampilan Per Babak',
     mobileStageSwitcherLabel: 'Pilih babak knockout',
-    fullBracketRegionLabel: 'Bagan knockout lengkap (geser horizontal)',
+    fullBracketRegionLabel: 'Bagan knockout 8 Besar lengkap (geser horizontal)',
     raceToPrefix: 'Race to',
+    crossPoolNote: 'Juara Pool & Runner-Up Pool A–D lolos langsung ke 8 Besar (silang pool)',
     stages: {
-      playoff: 'Play-Off',
       qf: '8 Besar',
       sf: 'Semi Final',
       finalAndPodium: 'Final & Juara',
     },
     stageTitles: {
-      playoff: 'Play-Off Runner-Up',
-      bestTwoSummary: 'Rekap Otomatis: 2 Tiket Terbaik Play-Off',
       qf: '8 Besar / Quarter Final',
       sf: 'Semi Final',
       thirdPlace: 'Perebutan Juara 3',
       final: 'Grand Final',
       podium: 'Podium Juara',
-    },
-    bestTwoCriteriaLabel: 'Prioritas Penentuan Tiket',
-    bestTwoCriteriaSteps: ['Selisih Skor', 'Skor Menang', 'Statistik Grup'],
-    bestTwoPending:
-      'Menunggu seluruh 3 pertandingan Play-Off selesai untuk menentukan 2 tiket terbaik.',
-    bestTwoManualNotice:
-      'Terdapat hasil seri penuh antar pemenang Play-Off. Menunggu keputusan Wasit Utama untuk menentukan tiket 8 Besar:',
-    bestTwoProgressLabel: 'Play-Off selesai',
-    scoreDiffLabel: 'Selisih',
-    ticketLabels: {
-      ticketOne: 'Tiket #1',
-      ticketOneTarget: 'Slot QF 1',
-      ticketTwo: 'Tiket #2',
-      ticketTwoTarget: 'Slot QF 4',
     },
     podium: {
       first: 'Juara 1 (Champion)',
@@ -245,6 +235,80 @@ export const id = {
     },
     overrideBadge: 'Keputusan Wasit',
     teamHoverHint: 'Arahkan kursor pada nama pasangan untuk melacak jalur babak gugur',
+  },
+
+  rules: {
+    eyebrow: 'Pengumuman Resmi Panitia Pertandingan',
+    title: 'Peraturan & Ketentuan Turnamen',
+    subtitle:
+      'Pedoman teknis pertandingan, penentuan klasemen pool, verifikasi peserta, serta tata tertib kehadiran lapangan.',
+    sectionOne: {
+      number: '01',
+      title: 'Kategori & Format Pertandingan',
+      categoryCardLabel: 'Kategori Resmi',
+      poolFormatCardLabel: 'Pembagian Pool & Babak Gugur',
+      poolAdvanceNote:
+        'Juara Pool (Peringkat 1) dan Runner-Up (Peringkat 2) dari setiap pool lolos langsung ke babak 8 Besar (Quarter Final).',
+      scoringCardLabel: 'Skema Skor (Race-To)',
+      regularStagesLabel: 'Fase Grup, 8 Besar, Semi Final & Juara 3',
+      finalStageLabel: 'Babak Grand Final',
+      servicePointCardLabel: 'Sistem Poin & Servis Penentuan',
+      goldenPointBadge: 'Golden Point Aktif',
+      standardDeuceBadge: 'Deuce Standar',
+      courtChangeCardLabel: 'Perpindahan Sisi Lapangan',
+    },
+    sectionTwo: {
+      number: '02',
+      title: 'Penentuan Pemenang & Klasemen Pool',
+      subtitle:
+        'Peringkat pasangan di dalam masing-masing pool ditentukan secara berurutan menggunakan hierarki resmi berikut:',
+      steps: [
+        {
+          rank: '1',
+          title: 'Jumlah Kemenangan (Win)',
+          badge: 'Kriteria Utama',
+          description:
+            'Peringkat tertinggi diberikan kepada tim dengan total kemenangan pertandingan (Win) terbanyak di dalam pool.',
+        },
+        {
+          rank: '2',
+          title: 'Head-to-Head (2 Tim Seri)',
+          badge: 'Khusus 2 Tim',
+          description:
+            'Apabila terdapat tepat 2 tim dengan jumlah kemenangan yang sama, peringkat ditentukan dari pemenang hasil pertemuan langsung kedua tim tersebut.',
+        },
+        {
+          rank: '3',
+          title: 'Persentase Game (%) (3+ Tim Seri)',
+          badge: '3+ Tim / Seri',
+          description:
+            'Apabila terdapat 3 tim atau lebih dengan jumlah kemenangan yang sama (atau belum ada pertemuan langsung), peringkat ditentukan berdasarkan Persentase Kemenangan Game tertinggi.',
+        },
+      ],
+      formulaHeading: 'Rumus Perhitungan Persentase Game',
+      formulaText: 'Persentase (%) = (Game Menang / (Game Menang + Game Kalah)) x 100',
+      formulaExample:
+        'Contoh perhitungan: Tim meraih 10 Game Menang dan 6 Game Kalah -> (10 / (10 + 6)) x 100 = 62.5%.',
+      refereeTieFallback:
+        'Apabila persentase game masih bernilai sama persis pada tim yang aktif bertanding, penentuan akhir ditetapkan melalui keputusan Wasit / Dewan Pengawas Pertandingan.',
+    },
+    sectionThree: {
+      number: '03',
+      title: 'Ketentuan Peserta & Pendaftaran',
+      verificationTitle: 'Verifikasi Dewan Pengawas Pertandingan',
+      rosterLockTitle: 'Finalisasi Daftar Pemain Pasca-Drawing',
+    },
+    sectionFour: {
+      number: '04',
+      title: 'Kehadiran, Jadwal & Tata Tertib',
+      arrivalBadgePrefix: 'Registrasi Ulang Minimal',
+      arrivalBadgeSuffix: 'Menit Sebelum Jadwal',
+      arrivalTitle: 'Kewajiban Kehadiran & Registrasi Ulang',
+      woBadge: 'Toleransi Panggilan 3 x 3 Menit (Total 9 Menit)',
+      woTitle: 'Batas Panggilan Lapangan & Ketentuan Walkover (WO)',
+      scheduleTitle: 'Kepatuhan Jadwal Pertandingan',
+      refereeTitle: 'Keputusan Mutlak Wasit Pertandingan',
+    },
   },
 
   pickers: {
@@ -289,17 +353,18 @@ export const id = {
     login: {
       brandBadge: 'Padel Reserve · Kontrol Pertandingan',
       showcaseEyebrow: 'Padel Reserve · Pusat Skor Resmi',
-      showcaseTitle: 'Kendali Skor & Jadwal Turnamen Secara Langsung',
-      showcaseSummary: 'Mini Turnamen Padel · Padel Reserve',
+      showcaseTitle: 'Kendali Skor, Klasemen Pool & Peraturan Turnamen',
+      showcaseSummary: 'Christmas Mini Tournament Padel Beginner 2026',
       showcaseDescription:
-        'Kelola jalannya sesi pertandingan, klasemen pool A–F, serta bagan babak gugur dengan sinkronisasi seketika ke layar peserta.',
+        'Kelola jalannya sesi pertandingan, klasemen 4 Pool (A–D), bagan 8 Besar, serta pengumuman peraturan resmi dengan sinkronisasi seketika ke layar peserta.',
       showcaseLiveBadge: 'Sinkronisasi Realtime Siap',
       showcaseFooter: 'Portal kendali resmi panitia & wasit pertandingan Padel Reserve',
       activeTournamentCardTitle: 'Info Turnamen Aktif',
-      fallbackTournamentTitle: 'Mini Turnamen Padel',
+      fallbackTournamentTitle: 'Christmas Mini Tournament Padel Beginner 2026',
+      fallbackCategoryBadge: 'Ladies Beginner (Women)',
       fallbackVenue: 'Padel Reserve',
       fallbackDate: 'Sabtu, 12 Desember 2026',
-      fallbackTimeRange: '12.00 - 20.20 WIB',
+      fallbackTimeRange: '12.00 - 18.00 WIB',
       fallbackCourtCount: 4,
       creatorWatermark: 'Padel Reserve Tournament Hub · Dibuat oleh @eeryyy282',
       heading: 'Masuk Panel Admin',
@@ -336,17 +401,18 @@ export const id = {
     placeholders: {
       poolsTitle: 'Manajemen Pool, Pasangan & Skor Grup',
       poolsDescription:
-        'CRUD pool, pasangan pemain, generator 6 jadwal round-robin, dan input skor grup akan diaktifkan pada Tahap 3B.',
-      knockoutTitle: 'Manajemen Bagan Knockout & Override Wasit',
+        'CRUD 4 Pool (4–5 tim per pool), generator jadwal round-robin dinamis, dan input skor grup akan diaktifkan pada Tahap 3B.',
+      knockoutTitle: 'Manajemen Bagan Knockout 8 Besar & Override Wasit',
       knockoutDescription:
-        'Sinkronisasi otomatis peserta lolos fase grup, input skor Play-Off hingga Final, dan override Wasit Utama akan diaktifkan pada Tahap 3B.',
+        'Sinkronisasi otomatis Juara & Runner-Up Pool A–D ke 8 Besar, input skor Quarter Final hingga Grand Final, dan override Wasit Utama akan diaktifkan pada Tahap 3B.',
       noActiveTournamentTitle: 'Belum Ada Turnamen Aktif di Database',
       noActiveTournamentDescription:
         'Jalankan skrip seed turnamen terlebih dahulu agar pengaturan event dan jadwal sesi dapat dikelola.',
     },
     settings: {
       heading: 'Pengaturan Turnamen',
-      subheading: 'Perbarui informasi utama turnamen dan aturan poin Race-To setiap babak.',
+      subheading:
+        'Perbarui informasi utama event, skema poin Race-To, dan teks pengumuman peraturan resmi di portal publik.',
       metadataSection: 'Informasi Utama Event',
       titleLabel: 'Nama Turnamen',
       venueLabel: 'Lokasi / Venue',
@@ -356,16 +422,35 @@ export const id = {
       formatLabel: 'Label Format Turnamen',
       courtCountLabel: 'Jumlah Lapangan Aktif',
       rulesHeading: 'Konfigurasi Race-To per Babak',
-      groupRaceTo: 'Fase Grup (Round-Robin)',
-      playoffRaceTo: 'Play-Off Runner-Up',
+      groupRaceTo: 'Fase Grup (Pool Round-Robin)',
       qfRaceTo: 'Quarter Final (8 Besar)',
       sfRaceTo: 'Semi Final (4 Besar)',
       thirdPlaceRaceTo: 'Perebutan Juara 3',
       finalRaceTo: 'Grand Final',
-      goldenPoint: 'Aktifkan Aturan Golden Point (No-Ad)',
+      goldenPoint: 'Aktifkan Aturan Golden Point (Tanpa Deuce)',
+      announcement: {
+        sectionHeading: 'Pengumuman Peraturan Resmi',
+        sectionBadge: 'Tampil di Tab Peraturan',
+        sectionDescription:
+          'Atur label kategori dan teks ketentuan resmi panitia yang ditampilkan pada tab Peraturan di portal publik.',
+        expandButton: 'Buka Editor Peraturan',
+        collapseButton: 'Tutup Editor Peraturan',
+        resetDefaultsButton: 'Kembalikan Teks Standar Panitia',
+        categoryLabel: 'Label Kategori Turnamen',
+        arrivalMinutesLabel: 'Batas Hadir Sebelum Jadwal (Menit)',
+        formatDescriptionLabel: 'Format & Pembagian Pool',
+        servicePointRuleLabel: 'Aturan Servis & Golden Point',
+        courtChangeRuleLabel: 'Aturan Perpindahan Sisi Lapangan',
+        verificationRuleLabel: 'Ketentuan Verifikasi Peserta',
+        rosterLockRuleLabel: 'Ketentuan Finalisasi Nama Pemain (Drawing)',
+        arrivalRuleLabel: 'Ketentuan Kehadiran & Registrasi Ulang',
+        woCallRuleLabel: 'Ketentuan Panggilan & Walkover (WO)',
+        scheduleComplianceRuleLabel: 'Ketentuan Kepatuhan Jadwal',
+        refereeFinalRuleLabel: 'Ketentuan Keputusan Wasit',
+      },
       saveButton: 'Simpan Pengaturan',
       savingButton: 'Menyimpan...',
-      savedSuccess: 'Pengaturan turnamen berhasil disimpan dan disinkronkan ke portal publik.',
+      savedSuccess: 'Pengaturan turnamen dan peraturan resmi berhasil disimpan ke portal publik.',
     },
     rundown: {
       heading: 'Kelola Jadwal Sesi (Rundown)',
@@ -417,7 +502,7 @@ export const id = {
       heading: 'Kelola Pool, Tim & Skor Grup',
       addPool: 'Tambah Pool',
       addTeam: 'Tambah Pasangan',
-      generateFixtures: 'Buat 6 Jadwal Round-Robin',
+      generateFixtures: 'Buat Jadwal Round-Robin',
       manualOverrideHeading: 'Penyesuaian Klasemen Manual',
       clearManualOverride: 'Hapus Override Manual',
       deletePoolConfirmTitle: 'Hapus Pool?',
@@ -440,8 +525,7 @@ export const id = {
       heading: 'Kelola Bagan Knockout',
       syncButton: 'Sinkronkan Lolos ke Knockout',
       syncToBracket: 'Sinkronkan ke Bagan',
-      syncModePerformance: 'Berdasarkan Performa Terbaik',
-      syncModePoolOrder: 'Berdasarkan Urutan Pool (A–F)',
+      syncModeDirectCrossPool: 'Silang Resmi 4 Pool (A–D)',
       overrideSlotButton: 'Override Wasit Utama',
       overrideReasonLabel: 'Alasan Override (Wajib)',
     },
@@ -466,7 +550,7 @@ export const id = {
     endMustBeAfterStart: 'Jam selesai harus lebih akhir dari jam mulai.',
     positiveInteger: 'Nilai harus berupa bilangan bulat lebih dari 0.',
     nonNegativeInteger: 'Nilai harus berupa bilangan bulat minimal 0.',
-    slotRange: 'Nomor slot harus antara 1 sampai 4.',
+    slotRange: 'Nomor slot harus antara 1 sampai 8.',
     poolCodeFormat: 'Kode pool harus berupa 1–4 karakter huruf kapital atau angka.',
     teamNameRequired: 'Isi nama pasangan atau minimal salah satu nama pemain.',
     invalidScore:

@@ -44,7 +44,7 @@ export const saveMatchScoreSchema = z
 
 export const syncQualifiersSchema = z.object({
   tournament_id: z.string().uuid(copy.validation.invalidUuid),
-  mode: z.enum(['performance', 'pool_order']),
+  mode: z.enum(['direct_cross_pool', 'performance', 'pool_order']).default('direct_cross_pool'),
 });
 
 export const overrideMatchSlotSchema = z

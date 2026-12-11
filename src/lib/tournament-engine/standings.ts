@@ -14,6 +14,7 @@ interface MutableTeamStats {
   gamesWon: number;
   gamesLost: number;
   gameDiff: number;
+  gamePercentage: number;
   isManualOverride: boolean;
   manualRank: number | null;
 }
@@ -26,6 +27,52 @@ export function isValidNonNegativeInt(value: number | null | undefined): value i
 
 function isValidFiniteInt(value: number | null | undefined): value is number {
   return typeof value === 'number' && Number.isFinite(value) && Number.isInteger(value);
+}
+
+/**
+ * Official PDF Game Percentage formula:
+ * (gamesWon / (gamesWon + gamesLost)) * 100
+ * Defaults safely to 0 when gamesWon + gamesLost === 0.
+ */
+export function computeGamePercentage(gamesWon: number, gamesLost: number): number {
+  const total = gamesWon + gamesLost;
+  if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(gamesWon) || gamesWon <= 0) {
+    return 0;
+  }
+  return (gamesWon / total) * 100;
+}
+
+/**
+ * Compares two game percentages accurately without floating-point rounding drift
+ * via integer cross-multiplication (returns < 0 if a > b, > 0 if b > a, 0 if equal).
+ */
+export function compareExactGamePercentage(
+  a: { gamesWon: number; gamesLost: number },
+  b: { gamesWon: number; gamesLost: number },
+): number {
+  const totalA = a.gamesWon + a.gamesLost;
+  const totalB = b.gamesWon + b.gamesLost;
+  const effWonA = totalA > 0 && a.gamesWon > 0 ? a.gamesWon : 0;
+  const effWonB = totalB > 0 && b.gamesWon > 0 ? b.gamesWon : 0;
+
+  if (totalA <= 0 && totalB <= 0) {
+    return 0;
+  }
+  if (totalA <= 0) {
+    return effWonB > 0 ? 1 : 0;
+  }
+  if (totalB <= 0) {
+    return effWonA > 0 ? -1 : 0;
+  }
+
+  const crossDiff = effWonB * totalA - effWonA * totalB;
+  if (crossDiff > 0) {
+    return 1;
+  }
+  if (crossDiff < 0) {
+    return -1;
+  }
+  return 0;
 }
 
 function compareStableIdentity(a: MutableTeamStats, b: MutableTeamStats): number {
@@ -100,14 +147,19 @@ interface RankedCandidate {
   needsRefereeDecision: boolean;
 }
 
-function rankByDiffAndGamesWon(group: readonly MutableTeamStats[]): RankedCandidate[] {
+function rankByGamePercentage(group: readonly MutableTeamStats[]): RankedCandidate[] {
   const sorted = [...group].sort((a, b) => {
-    if (b.gameDiff !== a.gameDiff) {
-      return b.gameDiff - a.gameDiff;
+    const pctCmp = compareExactGamePercentage(a, b);
+    if (pctCmp !== 0) {
+      return pctCmp;
     }
-    if (b.gamesWon !== a.gamesWon) {
-      return b.gamesWon - a.gamesWon;
+
+    const aActive = a.played > 0 || a.isManualOverride ? 1 : 0;
+    const bActive = b.played > 0 || b.isManualOverride ? 1 : 0;
+    if (bActive !== aActive) {
+      return bActive - aActive;
     }
+
     return compareStableIdentity(a, b);
   });
 
@@ -123,28 +175,29 @@ function rankByDiffAndGamesWon(group: readonly MutableTeamStats[]): RankedCandid
     let end = index + 1;
     while (end < sorted.length) {
       const next = sorted[end];
-      if (!next || next.gameDiff !== first.gameDiff || next.gamesWon !== first.gamesWon) {
+      if (!next || compareExactGamePercentage(first, next) !== 0) {
         break;
       }
       end += 1;
     }
 
     const tieSlice = sorted.slice(index, end);
+    const activeCount = tieSlice.filter((item) => item.played > 0 || item.isManualOverride).length;
+
     if (tieSlice.length > 1) {
       for (const item of tieSlice) {
+        const itemHasActivity = item.played > 0 || item.isManualOverride;
+        const isUnresolvedActiveTie = itemHasActivity && activeCount > 1;
         results.push({
           stats: item,
-          tieBreakerUsed: 'unresolved',
-          needsRefereeDecision: true,
+          tieBreakerUsed: isUnresolvedActiveTie ? 'unresolved' : 'game_percentage',
+          needsRefereeDecision: isUnresolvedActiveTie,
         });
       }
     } else {
-      const distinctGameDiff = sorted.every(
-        (other) => other.team.id === first.team.id || other.gameDiff !== first.gameDiff,
-      );
       results.push({
         stats: first,
-        tieBreakerUsed: distinctGameDiff ? 'game_diff' : 'games_won',
+        tieBreakerUsed: 'game_percentage',
         needsRefereeDecision: false,
       });
     }
@@ -212,12 +265,13 @@ function sortAutoStats(
             { stats: first, tieBreakerUsed: 'head_to_head', needsRefereeDecision: false },
           );
         } else {
-          ranked.push(...rankByDiffAndGamesWon(tiedOnWins));
+          // 2-way tie with no direct H2H result yet -> fall back cleanly to Game Percentage (%)
+          ranked.push(...rankByGamePercentage(tiedOnWins));
         }
       }
     } else {
-      // Strictly >= 3-way tie: never apply pairwise H2H (prevents circular tie paradox / recursion)
-      ranked.push(...rankByDiffAndGamesWon(tiedOnWins));
+      // Strictly >= 3-way tie on wins: resolved directly by Official PDF Game Percentage (%)
+      ranked.push(...rankByGamePercentage(tiedOnWins));
     }
 
     index = end;
@@ -252,6 +306,7 @@ export function computePoolStandings(
       gamesWon: 0,
       gamesLost: 0,
       gameDiff: 0,
+      gamePercentage: 0,
       isManualOverride: false,
       manualRank: null,
     });
@@ -352,6 +407,7 @@ export function computePoolStandings(
   for (const stats of statsMap.values()) {
     const { team } = stats;
     stats.gameDiff = stats.gamesWon - stats.gamesLost;
+    stats.gamePercentage = computeGamePercentage(stats.gamesWon, stats.gamesLost);
 
     const hasManualWins = isValidNonNegativeInt(team.manual_wins);
     const hasManualLosses = isValidNonNegativeInt(team.manual_losses);
@@ -400,6 +456,7 @@ export function computePoolStandings(
       gamesWon: 0,
       gamesLost: 0,
       gameDiff: 0,
+      gamePercentage: 0,
       rank: idx + 1,
       isManualOverride: false,
       overrideNote: stats.team.override_note,
@@ -501,6 +558,7 @@ export function computePoolStandings(
       gamesWon: stats.gamesWon,
       gamesLost: stats.gamesLost,
       gameDiff: stats.gameDiff,
+      gamePercentage: stats.gamePercentage,
       rank: idx + 1,
       isManualOverride: stats.isManualOverride,
       overrideNote: stats.team.override_note,

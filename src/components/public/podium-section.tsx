@@ -49,14 +49,14 @@ export function PodiumSection({ podium, teamsById, layout = 'grid' }: PodiumSect
       >
         {/* #01 Champion Centerpiece (DOM first for accessibility; centered & tallest on sm+ grid) */}
         <article
-          className={`relative flex flex-col items-center justify-between overflow-hidden rounded-md border border-court-navy bg-court-navy text-center text-white shadow-sm ${
+          className={`relative flex flex-col items-center justify-between overflow-hidden rounded-md border border-pine bg-pine text-center text-white shadow-sm ${
             isSteppedGrid ? 'p-5 sm:order-2 sm:min-h-[252px]' : 'p-4'
           }`}
         >
-          {/* Metallic Gold-to-Lime Championship Top Accent Bar */}
+          {/* Champagne Gold Championship Top Accent Bar */}
           <div
             aria-hidden="true"
-            className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-amber-500 via-amber-300 to-optic-lime"
+            className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-amber-500 via-champagne to-amber-200"
           />
 
           {/* Architectural Court Corner Hairlines */}
@@ -64,10 +64,10 @@ export function PodiumSection({ podium, teamsById, layout = 'grid' }: PodiumSect
             aria-hidden="true"
             viewBox="0 0 240 120"
             fill="none"
-            className="pointer-events-none absolute inset-x-0 top-0 h-24 w-full opacity-15"
+            className="pointer-events-none absolute inset-x-0 top-0 h-24 w-full opacity-18"
           >
-            <path d="M12 36 V14 H44" stroke="#FDE68A" strokeWidth="1.25" />
-            <path d="M228 36 V14 H196" stroke="#C8F526" strokeWidth="1.25" />
+            <path d="M12 36 V14 H44" stroke="#F5C451" strokeWidth="1.25" />
+            <path d="M228 36 V14 H196" stroke="#FDE68A" strokeWidth="1.25" />
           </svg>
 
           {/* Subtle Periodic Diagonal Metallic Light-Sheen Sweep (disabled under reduced motion) */}
@@ -79,33 +79,33 @@ export function PodiumSection({ podium, teamsById, layout = 'grid' }: PodiumSect
           <div className="relative z-10 flex flex-col items-center">
             <ChampionTrophyArt className={isSteppedGrid ? 'h-13 w-13' : 'h-11 w-11'} />
 
-            <span className="font-scoreboard mt-2 inline-flex h-6 items-center justify-center rounded border border-amber-300/40 bg-court-navy-elevated px-2.5 text-[11px] font-bold leading-none text-amber-300">
+            <span className="font-scoreboard mt-2 inline-flex h-6 items-center justify-center rounded border border-champagne/45 bg-pine-elevated px-2.5 text-[11px] font-bold leading-none text-champagne">
               #01
             </span>
 
-            <div className="mt-1.5 text-[11px] font-semibold tracking-wide text-amber-200/90">
+            <div className="mt-1.5 text-[11px] font-semibold tracking-wide text-champagne">
               {copy.knockout.podium.championEyebrow}
             </div>
             <div className="text-xs font-bold text-white">{copy.knockout.podium.first}</div>
           </div>
 
-          <div className="relative z-10 mt-3 w-full border-t border-white/10 pt-2.5">
+          <div className="relative z-10 mt-3 w-full border-t border-pine-border pt-2.5">
             <div
               className={`font-heading leading-snug ${
                 isSteppedGrid ? 'text-base' : 'text-sm'
-              } ${champion.isPlaceholder ? 'font-normal text-slate-300' : 'font-bold text-white'}`}
+              } ${champion.isPlaceholder ? 'font-normal text-stone-300' : 'font-bold text-white'}`}
             >
               {champion.name}
             </div>
             {champion.subtitle ? (
-              <div className="mt-0.5 truncate text-xs text-optic-lime">{champion.subtitle}</div>
+              <div className="mt-0.5 truncate text-xs text-champagne">{champion.subtitle}</div>
             ) : null}
           </div>
         </article>
 
         {/* #02 Runner-Up (Left medium pedestal on sm+ stepped grid) */}
         <article
-          className={`relative flex flex-col items-center justify-between overflow-hidden rounded-md border border-slate-300 bg-surface-elevated text-center ${
+          className={`relative flex flex-col items-center justify-between overflow-hidden rounded-md border border-border bg-surface-elevated text-center ${
             isSteppedGrid ? 'p-4 sm:order-1 sm:min-h-[214px]' : 'p-3.5'
           }`}
         >
@@ -116,7 +116,7 @@ export function PodiumSection({ podium, teamsById, layout = 'grid' }: PodiumSect
 
           <div className="flex flex-col items-center">
             <SilverMedalArt className={isSteppedGrid ? 'h-10 w-10' : 'h-9 w-9'} />
-            <span className="font-scoreboard mt-1.5 inline-flex h-6 items-center justify-center rounded border border-slate-300 bg-slate-100 px-2.5 text-[11px] font-bold leading-none text-slate-700">
+            <span className="font-scoreboard mt-1.5 inline-flex h-6 items-center justify-center rounded border border-border bg-surface-subtle px-2.5 text-[11px] font-bold leading-none text-ink">
               #02
             </span>
             <div className="mt-1 text-[11px] font-medium text-ink-muted">
@@ -152,7 +152,7 @@ export function PodiumSection({ podium, teamsById, layout = 'grid' }: PodiumSect
 
           <div className="flex flex-col items-center">
             <BronzeMedalArt className={isSteppedGrid ? 'h-10 w-10' : 'h-9 w-9'} />
-            <span className="font-scoreboard mt-1.5 inline-flex h-6 items-center justify-center rounded border border-amber-300 bg-amber-50 px-2.5 text-[11px] font-bold leading-none text-amber-800">
+            <span className="font-scoreboard mt-1.5 inline-flex h-6 items-center justify-center rounded border border-amber-300 bg-amber-50 px-2.5 text-[11px] font-bold leading-none text-amber-900">
               #03
             </span>
             <div className="mt-1 text-[11px] font-medium text-ink-muted">

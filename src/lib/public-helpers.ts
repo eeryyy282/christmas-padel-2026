@@ -1,15 +1,29 @@
-import type { Json, MatchRow, RulesConfig, RundownItemRow, TeamRow } from '@/lib/supabase/types';
+import type {
+  Json,
+  MatchRow,
+  RulesAnnouncement,
+  RulesConfig,
+  RundownItemRow,
+  TeamRow,
+} from '@/lib/supabase/types';
 import type {
   BracketState,
   PoolWithStandings,
   ResolvedKnockoutMatch,
 } from '@/lib/tournament-engine';
 
-export type PublicTabKey = 'rundown' | 'pools' | 'bracket';
+export type PublicTabKey = 'rundown' | 'pools' | 'bracket' | 'rules';
 export type AdminTabKey = 'rundown' | 'pools' | 'knockout' | 'settings';
 export type RundownFilterKey = 'all' | 'ongoing' | 'pending' | 'completed';
-export type BracketMobileStageKey = 'playoff' | 'qf' | 'sf' | 'final';
+export type BracketMobileStageKey = 'qf' | 'sf' | 'final';
 export type RundownPhaseCategory = 'agenda' | 'group' | 'knockout' | 'final';
+
+export type ResolvedRulesConfig = Required<
+  Omit<RulesConfig, 'playoff_race_to' | 'announcement'>
+> & {
+  playoff_race_to: number;
+  announcement: RulesAnnouncement;
+};
 
 export interface EffectiveRundownItem extends RundownItemRow {
   rawStatus: RundownItemRow['status'];
@@ -41,7 +55,6 @@ export interface PoolMatchesSummary {
 }
 
 export interface GroupedKnockoutStages {
-  playoff: [ResolvedKnockoutMatch, ResolvedKnockoutMatch, ResolvedKnockoutMatch];
   qf: [ResolvedKnockoutMatch, ResolvedKnockoutMatch, ResolvedKnockoutMatch, ResolvedKnockoutMatch];
   sf: [ResolvedKnockoutMatch, ResolvedKnockoutMatch];
   thirdPlace: ResolvedKnockoutMatch;
@@ -73,21 +86,48 @@ const INDONESIAN_MONTHS = [
   'Desember',
 ] as const;
 
-const FALLBACK_RULES_CONFIG: RulesConfig = {
+export const DEFAULT_RULES_ANNOUNCEMENT: RulesAnnouncement = {
+  categoryLabel: 'Ladies Beginner (Women)',
+  formatDescription: 'Round Robin dibagi menjadi 4 Pool (masing-masing pool terdiri atas 4-5 tim).',
+  servicePointRule:
+    'Tanpa deuce (menggunakan sistem Golden Point). Pada poin penentuan, tim penerima berhak memilih pemain yang akan menerima servis.',
+  courtChangeRule:
+    'Dilakukan setiap jumlah poin ganjil (dimulai dari kedudukan skor 1-2 atau 2-1).',
+  verificationRule:
+    'Peserta yang diperbolehkan bertanding hanyalah peserta yang telah lolos verifikasi oleh Dewan Pengawas Pertandingan.',
+  rosterLockRule:
+    'Daftar nama pemain tiap tim wajib diserahkan kepada panitia sebelum proses undian (drawing) dimulai. Setelah drawing dilaksanakan, nama pemain bersifat final dan tidak dapat diubah atau diganti dengan alasan apa pun.',
+  arrivalMinutes: 45,
+  arrivalRule:
+    'Seluruh peserta wajib hadir dan melakukan registrasi ulang di meja panitia minimal 45 menit sebelum jadwal pertandingan, mengingat pertandingan sebelumnya dapat selesai lebih cepat.',
+  woCallRule:
+    'Apabila pemain dipanggil dalam rentang waktu 3 x 3 menit (total 9 menit) dan belum hadir di lapangan, pemain/tim tersebut dinyatakan kalah WO pada partai tersebut.',
+  scheduleComplianceRule:
+    'Seluruh regu/tim wajib mematuhi jadwal pertandingan yang telah disusun oleh panitia.',
+  refereeFinalRule: 'Keputusan wasit di lapangan bersifat mutlak dan tidak dapat diganggu gugat.',
+};
+
+export const FALLBACK_RULES_CONFIG: ResolvedRulesConfig = {
   group_race_to: 4,
-  playoff_race_to: 3,
+  playoff_race_to: 4,
   qf_race_to: 4,
-  sf_race_to: 5,
-  third_place_race_to: 5,
+  sf_race_to: 4,
+  third_place_race_to: 4,
   final_race_to: 6,
   golden_point: true,
+  announcement: DEFAULT_RULES_ANNOUNCEMENT,
 };
 
 export function parseTabParam(raw: string | string[] | null | undefined): PublicTabKey {
   const candidate = Array.isArray(raw) ? raw[0] : raw;
   const normalized = candidate?.trim().toLowerCase();
 
-  if (normalized === 'pools' || normalized === 'bracket' || normalized === 'rundown') {
+  if (
+    normalized === 'pools' ||
+    normalized === 'bracket' ||
+    normalized === 'rundown' ||
+    normalized === 'rules'
+  ) {
     return normalized;
   }
 
@@ -158,9 +198,68 @@ function readPositiveNumber(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : fallback;
 }
 
-export function parseRulesConfig(raw: Json | null | undefined): RulesConfig {
+function readNonEmptyString(value: unknown, fallback: string): string {
+  if (typeof value !== 'string') {
+    return fallback;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : fallback;
+}
+
+function parseRulesAnnouncement(rawAnnouncement: unknown): RulesAnnouncement {
+  if (!rawAnnouncement || typeof rawAnnouncement !== 'object' || Array.isArray(rawAnnouncement)) {
+    return { ...DEFAULT_RULES_ANNOUNCEMENT };
+  }
+
+  const record = rawAnnouncement as Record<string, unknown>;
+  return {
+    categoryLabel: readNonEmptyString(
+      record.categoryLabel,
+      DEFAULT_RULES_ANNOUNCEMENT.categoryLabel,
+    ),
+    formatDescription: readNonEmptyString(
+      record.formatDescription,
+      DEFAULT_RULES_ANNOUNCEMENT.formatDescription,
+    ),
+    servicePointRule: readNonEmptyString(
+      record.servicePointRule,
+      DEFAULT_RULES_ANNOUNCEMENT.servicePointRule,
+    ),
+    courtChangeRule: readNonEmptyString(
+      record.courtChangeRule,
+      DEFAULT_RULES_ANNOUNCEMENT.courtChangeRule,
+    ),
+    verificationRule: readNonEmptyString(
+      record.verificationRule,
+      DEFAULT_RULES_ANNOUNCEMENT.verificationRule,
+    ),
+    rosterLockRule: readNonEmptyString(
+      record.rosterLockRule,
+      DEFAULT_RULES_ANNOUNCEMENT.rosterLockRule,
+    ),
+    arrivalMinutes: readPositiveNumber(
+      record.arrivalMinutes,
+      DEFAULT_RULES_ANNOUNCEMENT.arrivalMinutes,
+    ),
+    arrivalRule: readNonEmptyString(record.arrivalRule, DEFAULT_RULES_ANNOUNCEMENT.arrivalRule),
+    woCallRule: readNonEmptyString(record.woCallRule, DEFAULT_RULES_ANNOUNCEMENT.woCallRule),
+    scheduleComplianceRule: readNonEmptyString(
+      record.scheduleComplianceRule,
+      DEFAULT_RULES_ANNOUNCEMENT.scheduleComplianceRule,
+    ),
+    refereeFinalRule: readNonEmptyString(
+      record.refereeFinalRule,
+      DEFAULT_RULES_ANNOUNCEMENT.refereeFinalRule,
+    ),
+  };
+}
+
+export function parseRulesConfig(raw: Json | null | undefined): ResolvedRulesConfig {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    return { ...FALLBACK_RULES_CONFIG };
+    return {
+      ...FALLBACK_RULES_CONFIG,
+      announcement: { ...DEFAULT_RULES_ANNOUNCEMENT },
+    };
   }
 
   const record = raw as Record<string, unknown>;
@@ -181,6 +280,7 @@ export function parseRulesConfig(raw: Json | null | undefined): RulesConfig {
       typeof record.golden_point === 'boolean'
         ? record.golden_point
         : FALLBACK_RULES_CONFIG.golden_point,
+    announcement: parseRulesAnnouncement(record.announcement),
   };
 }
 
@@ -237,7 +337,7 @@ export function classifyRundownPhase(
   const combined = `${titleText} ${rawDetails.toLowerCase()}`;
 
   if (
-    /\b(registrasi|check-?in|opening|briefing|warm-?up|persiapan|door\s*prize|istirahat|refreshment)\b/i.test(
+    /\b(registrasi|check-?in|opening|briefing|warm-?up|persiapan|door\s*prize|istirahat|refreshment|rekapitulasi)\b/i.test(
       titleText,
     )
   ) {
@@ -435,6 +535,14 @@ export function formatSignedDiff(diff: number): string {
   return `${diff}`;
 }
 
+export function formatGamePercentage(percentage: number): string {
+  if (!Number.isFinite(percentage) || percentage <= 0) {
+    return '0%';
+  }
+  const rounded = Math.round(percentage * 10) / 10;
+  return `${Number.isInteger(rounded) ? rounded.toFixed(0) : rounded.toFixed(1)}%`;
+}
+
 export function buildTeamsByIdMap(teams: readonly TeamRow[]): Map<string, TeamRow> {
   return new Map(teams.map((team) => [team.id, team]));
 }
@@ -557,7 +665,6 @@ export function filterPoolsByTeamSearch(
 export function groupKnockoutMatchesByStage(bracketState: BracketState): GroupedKnockoutStages {
   const byCode = bracketState.matchesByCode;
   return {
-    playoff: [byCode['PO-1'], byCode['PO-2'], byCode['PO-3']],
     qf: [byCode['QF-1'], byCode['QF-2'], byCode['QF-3'], byCode['QF-4']],
     sf: [byCode['SF-1'], byCode['SF-2']],
     thirdPlace: byCode['3RD'],

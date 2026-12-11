@@ -1,17 +1,5 @@
 export type BracketAnchorKey =
-  | 'PO-1'
-  | 'PO-2'
-  | 'PO-3'
-  | 'PO-SUMMARY'
-  | 'QF-1'
-  | 'QF-2'
-  | 'QF-3'
-  | 'QF-4'
-  | 'SF-1'
-  | 'SF-2'
-  | 'FINAL'
-  | '3RD'
-  | 'PODIUM';
+  'QF-1' | 'QF-2' | 'QF-3' | 'QF-4' | 'SF-1' | 'SF-2' | 'FINAL' | '3RD' | 'PODIUM';
 
 export interface AnchorRect {
   left: number;
@@ -70,41 +58,6 @@ export function buildPairToTargetPath(
 }
 
 /**
- * Builds a right-gutter orthogonal collector linking PO-1, PO-2, and PO-3
- * into the PlayoffSummaryCard below them without overlapping any card.
- */
-export function buildPlayoffCollectorPath(
-  po1: AnchorRect,
-  po2: AnchorRect,
-  po3: AnchorRect,
-  summary: AnchorRect,
-  gutterOffset = 14,
-): BracketConnectorPath {
-  const x1 = roundCoord(po1.right);
-  const y1 = getRectCenterY(po1);
-  const x2 = roundCoord(po2.right);
-  const y2 = getRectCenterY(po2);
-  const x3 = roundCoord(po3.right);
-  const y3 = getRectCenterY(po3);
-  const xSummary = roundCoord(summary.right);
-  const ySummary = getRectCenterY(summary);
-
-  const xRail = roundCoord(Math.max(x1, x2, x3, xSummary) + gutterOffset);
-  const spineTop = roundCoord(Math.min(y1, y2, y3, ySummary));
-  const spineBottom = roundCoord(Math.max(y1, y2, y3, ySummary));
-
-  const d = [
-    `M ${x1} ${y1} H ${xRail}`,
-    `M ${x2} ${y2} H ${xRail}`,
-    `M ${x3} ${y3} H ${xRail}`,
-    `M ${xRail} ${spineTop} V ${spineBottom}`,
-    `M ${xRail} ${ySummary} H ${xSummary}`,
-  ].join(' ');
-
-  return { id: 'po-to-summary', d, kind: 'secondary' };
-}
-
-/**
  * Builds an orthogonal connector from a source card's right-center edge to a
  * target element's left edge (straight horizontal when aligned, or a clean
  * 90-degree elbow when vertically offset).
@@ -141,17 +94,6 @@ export function buildBracketConnectorPaths(
   anchors: Partial<Record<BracketAnchorKey, AnchorRect>>,
 ): BracketConnectorPath[] {
   const paths: BracketConnectorPath[] = [];
-
-  if (anchors['PO-1'] && anchors['PO-2'] && anchors['PO-3'] && anchors['PO-SUMMARY']) {
-    paths.push(
-      buildPlayoffCollectorPath(
-        anchors['PO-1'],
-        anchors['PO-2'],
-        anchors['PO-3'],
-        anchors['PO-SUMMARY'],
-      ),
-    );
-  }
 
   if (anchors['QF-1'] && anchors['QF-2'] && anchors['SF-1']) {
     paths.push(

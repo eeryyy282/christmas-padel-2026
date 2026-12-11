@@ -1,7 +1,7 @@
 'use client';
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { CalendarClock, Trophy, Users, type LucideIcon } from 'lucide-react';
+import { CalendarClock, ScrollText, Trophy, Users, type LucideIcon } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { id as copy } from '@/i18n/id';
@@ -9,6 +9,7 @@ import { parseTabParam, type PublicTabKey } from '@/lib/public-helpers';
 import { BracketView } from './bracket-view';
 import { EventHeader } from './event-header';
 import { PoolsView } from './pools-view';
+import { RulesView } from './rules-view';
 import { RundownView } from './rundown-view';
 
 interface TabDefinition {
@@ -21,6 +22,7 @@ const PUBLIC_TABS: readonly TabDefinition[] = [
   { key: 'rundown', label: copy.tabs.rundown, icon: CalendarClock },
   { key: 'pools', label: copy.tabs.pools, icon: Users },
   { key: 'bracket', label: copy.tabs.knockout, icon: Trophy },
+  { key: 'rules', label: copy.tabs.rules, icon: ScrollText },
 ];
 
 interface PublicTournamentShellProps {
@@ -52,6 +54,11 @@ export function PublicTournamentShell({ initialTab }: PublicTournamentShellProps
     [router, searchParams],
   );
 
+  const handleOpenFullRules = useCallback(() => {
+    const rulesTabIndex = PUBLIC_TABS.findIndex((tab) => tab.key === 'rules');
+    handleSelectTab('rules', rulesTabIndex >= 0 ? rulesTabIndex : 3);
+  }, [handleSelectTab]);
+
   const handleTabKeyDown = useCallback((event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const lastIndex = PUBLIC_TABS.length - 1;
     let targetIndex: number | null = null;
@@ -74,7 +81,7 @@ export function PublicTournamentShell({ initialTab }: PublicTournamentShellProps
 
   return (
     <div className="min-h-screen bg-surface text-ink">
-      <EventHeader />
+      <EventHeader onOpenFullRules={handleOpenFullRules} />
 
       <nav
         aria-label={copy.tabs.navLabel}
@@ -103,7 +110,7 @@ export function PublicTournamentShell({ initialTab }: PublicTournamentShellProps
                   onClick={() => handleSelectTab(tab.key, index)}
                   onKeyDown={(event) => handleTabKeyDown(event, index)}
                   className={`public-tab inline-flex min-h-[46px] flex-none items-center gap-2 py-3 text-sm font-semibold transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-court-blue ${
-                    isSelected ? 'text-court-navy' : 'text-ink-muted hover:text-court-navy'
+                    isSelected ? 'text-pine' : 'text-ink-muted hover:text-pine'
                   }`}
                 >
                   <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
@@ -112,7 +119,7 @@ export function PublicTournamentShell({ initialTab }: PublicTournamentShellProps
                     <motion.span
                       layoutId="public-active-tab-indicator"
                       transition={{ type: 'spring', stiffness: 520, damping: 40 }}
-                      className="absolute inset-x-0 bottom-0 h-[3px] bg-court-navy"
+                      className="absolute inset-x-0 bottom-0 h-[3px] bg-pine"
                     />
                   ) : null}
                 </button>
@@ -136,6 +143,7 @@ export function PublicTournamentShell({ initialTab }: PublicTournamentShellProps
             {activeTab === 'rundown' ? <RundownView /> : null}
             {activeTab === 'pools' ? <PoolsView /> : null}
             {activeTab === 'bracket' ? <BracketView /> : null}
+            {activeTab === 'rules' ? <RulesView /> : null}
           </motion.div>
         </AnimatePresence>
       </main>

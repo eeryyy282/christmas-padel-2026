@@ -1,15 +1,14 @@
 import type { MatchRow, MatchStage, MatchStatus } from '@/lib/supabase/types';
-import { computePlayoffBestTwo } from './playoff';
 import { isValidNonNegativeInt, poolHasStandingActivity } from './standings';
 import type {
   BracketState,
   BracketValidationError,
+  DirectQuarterFinalSeedSlot,
   DownstreamConflictResult,
   KnockoutMatchCode,
-  KnockoutSeedingMode,
   PodiumState,
-  PoolStandingEntry,
   PoolWithStandings,
+  QuarterFinalMatchCode,
   ResolvedKnockoutMatch,
 } from './types';
 
@@ -24,66 +23,42 @@ interface KnockoutSlotTemplate {
 
 export const KNOCKOUT_SLOT_TEMPLATES: readonly KnockoutSlotTemplate[] = [
   {
-    matchCode: 'PO-1',
-    stage: 'playoff',
-    label: 'MATCH PO-1',
-    defaultRaceTo: 3,
-    teamAPlaceholder: 'RU Grup A',
-    teamBPlaceholder: 'RU Grup B',
-  },
-  {
-    matchCode: 'PO-2',
-    stage: 'playoff',
-    label: 'MATCH PO-2',
-    defaultRaceTo: 3,
-    teamAPlaceholder: 'RU Grup C',
-    teamBPlaceholder: 'RU Grup D',
-  },
-  {
-    matchCode: 'PO-3',
-    stage: 'playoff',
-    label: 'MATCH PO-3',
-    defaultRaceTo: 3,
-    teamAPlaceholder: 'RU Grup E',
-    teamBPlaceholder: 'RU Grup F',
-  },
-  {
     matchCode: 'QF-1',
     stage: 'qf',
     label: 'QUARTER FINAL 1',
     defaultRaceTo: 4,
-    teamAPlaceholder: 'Juara Grup #1',
-    teamBPlaceholder: 'Pemenang PO #1',
+    teamAPlaceholder: 'Juara Pool A',
+    teamBPlaceholder: 'Runner-Up Pool B',
   },
   {
     matchCode: 'QF-2',
     stage: 'qf',
     label: 'QUARTER FINAL 2',
     defaultRaceTo: 4,
-    teamAPlaceholder: 'Juara Grup #4',
-    teamBPlaceholder: 'Juara Grup #5',
+    teamAPlaceholder: 'Juara Pool C',
+    teamBPlaceholder: 'Runner-Up Pool D',
   },
   {
     matchCode: 'QF-3',
     stage: 'qf',
     label: 'QUARTER FINAL 3',
     defaultRaceTo: 4,
-    teamAPlaceholder: 'Juara Grup #3',
-    teamBPlaceholder: 'Juara Grup #6',
+    teamAPlaceholder: 'Juara Pool B',
+    teamBPlaceholder: 'Runner-Up Pool A',
   },
   {
     matchCode: 'QF-4',
     stage: 'qf',
     label: 'QUARTER FINAL 4',
     defaultRaceTo: 4,
-    teamAPlaceholder: 'Juara Grup #2',
-    teamBPlaceholder: 'Pemenang PO #2',
+    teamAPlaceholder: 'Juara Pool D',
+    teamBPlaceholder: 'Runner-Up Pool C',
   },
   {
     matchCode: 'SF-1',
     stage: 'sf',
     label: 'SEMI FINAL 1',
-    defaultRaceTo: 5,
+    defaultRaceTo: 4,
     teamAPlaceholder: 'Pemenang QF-1',
     teamBPlaceholder: 'Pemenang QF-2',
   },
@@ -91,7 +66,7 @@ export const KNOCKOUT_SLOT_TEMPLATES: readonly KnockoutSlotTemplate[] = [
     matchCode: 'SF-2',
     stage: 'sf',
     label: 'SEMI FINAL 2',
-    defaultRaceTo: 5,
+    defaultRaceTo: 4,
     teamAPlaceholder: 'Pemenang QF-3',
     teamBPlaceholder: 'Pemenang QF-4',
   },
@@ -99,7 +74,7 @@ export const KNOCKOUT_SLOT_TEMPLATES: readonly KnockoutSlotTemplate[] = [
     matchCode: '3RD',
     stage: 'third_place',
     label: 'PEREBUTAN JUARA 3',
-    defaultRaceTo: 5,
+    defaultRaceTo: 4,
     teamAPlaceholder: 'Kalah SF-1',
     teamBPlaceholder: 'Kalah SF-2',
   },
@@ -114,9 +89,6 @@ export const KNOCKOUT_SLOT_TEMPLATES: readonly KnockoutSlotTemplate[] = [
 ];
 
 const KNOCKOUT_DEPENDENCY_GRAPH: Record<KnockoutMatchCode, readonly KnockoutMatchCode[]> = {
-  'PO-1': ['QF-1', 'QF-4'],
-  'PO-2': ['QF-1', 'QF-4'],
-  'PO-3': ['QF-1', 'QF-4'],
   'QF-1': ['SF-1'],
   'QF-2': ['SF-1'],
   'QF-3': ['SF-2'],
@@ -128,9 +100,6 @@ const KNOCKOUT_DEPENDENCY_GRAPH: Record<KnockoutMatchCode, readonly KnockoutMatc
 };
 
 const CONFLICT_DISPLAY_ORDER: readonly KnockoutMatchCode[] = [
-  'PO-1',
-  'PO-2',
-  'PO-3',
   'QF-1',
   'QF-2',
   'QF-3',
@@ -263,62 +232,73 @@ function resolveWinnerAndLoser(
   return { winnerTeamId: null, loserTeamId: null };
 }
 
-export function seedGroupWinners(
+/**
+ * Official 4-Pool direct 8-team cross-pool seeding:
+ * - QF-1: Juara Pool A vs Runner-Up Pool B
+ * - QF-2: Juara Pool C vs Runner-Up Pool D
+ * - QF-3: Juara Pool B vs Runner-Up Pool A
+ * - QF-4: Juara Pool D vs Runner-Up Pool C
+ * Keeps unplayed pools showing null IDs (so official placeholders render) until pool activity exists.
+ */
+export function seedDirectEightTeamBracket(
   poolsWithStandings: readonly PoolWithStandings[],
-  mode: KnockoutSeedingMode,
-): Array<PoolStandingEntry | null> {
-  const orderedPools = [...poolsWithStandings].sort(
-    (a, b) => a.pool.sort_order - b.pool.sort_order,
+): Record<QuarterFinalMatchCode, DirectQuarterFinalSeedSlot> {
+  const poolByCode = new Map<string, PoolWithStandings>(
+    poolsWithStandings.map((item) => [item.pool.code.trim().toUpperCase(), item]),
   );
 
-  if (mode === 'pool_order') {
-    const seededByPoolOrder: Array<PoolStandingEntry | null> = [];
-    for (let index = 0; index < 6; index += 1) {
-      const poolItem = orderedPools[index];
-      seededByPoolOrder.push(
-        poolItem && poolHasStandingActivity(poolItem) ? (poolItem.winner ?? null) : null,
-      );
+  const getActiveWinnerId = (code: string): string | null => {
+    const pool = poolByCode.get(code);
+    if (!pool || !poolHasStandingActivity(pool)) {
+      return null;
     }
-    return seededByPoolOrder;
-  }
+    return pool.winner?.teamId ?? null;
+  };
 
-  const activeWinners = orderedPools
-    .filter(
-      (item): item is PoolWithStandings & { winner: PoolStandingEntry } =>
-        poolHasStandingActivity(item) && item.winner !== null,
-    )
-    .map((item) => ({
-      winner: item.winner,
-      poolOrder: item.pool.sort_order,
-    }));
+  const getActiveRunnerUpId = (code: string): string | null => {
+    const pool = poolByCode.get(code);
+    if (!pool || !poolHasStandingActivity(pool)) {
+      return null;
+    }
+    return pool.runnerUp?.teamId ?? null;
+  };
 
-  activeWinners.sort((a, b) => {
-    if (b.winner.wins !== a.winner.wins) {
-      return b.winner.wins - a.winner.wins;
-    }
-    if (b.winner.gameDiff !== a.winner.gameDiff) {
-      return b.winner.gameDiff - a.winner.gameDiff;
-    }
-    if (b.winner.gamesWon !== a.winner.gamesWon) {
-      return b.winner.gamesWon - a.winner.gamesWon;
-    }
-    return a.poolOrder - b.poolOrder;
-  });
-
-  const seeded: Array<PoolStandingEntry | null> = [];
-  for (let index = 0; index < 6; index += 1) {
-    seeded.push(activeWinners[index]?.winner ?? null);
-  }
-  return seeded;
+  return {
+    'QF-1': {
+      matchCode: 'QF-1',
+      teamAId: getActiveWinnerId('A'),
+      teamBId: getActiveRunnerUpId('B'),
+      teamAPlaceholder: 'Juara Pool A',
+      teamBPlaceholder: 'Runner-Up Pool B',
+    },
+    'QF-2': {
+      matchCode: 'QF-2',
+      teamAId: getActiveWinnerId('C'),
+      teamBId: getActiveRunnerUpId('D'),
+      teamAPlaceholder: 'Juara Pool C',
+      teamBPlaceholder: 'Runner-Up Pool D',
+    },
+    'QF-3': {
+      matchCode: 'QF-3',
+      teamAId: getActiveWinnerId('B'),
+      teamBId: getActiveRunnerUpId('A'),
+      teamAPlaceholder: 'Juara Pool B',
+      teamBPlaceholder: 'Runner-Up Pool A',
+    },
+    'QF-4': {
+      matchCode: 'QF-4',
+      teamAId: getActiveWinnerId('D'),
+      teamBId: getActiveRunnerUpId('C'),
+      teamAPlaceholder: 'Juara Pool D',
+      teamBPlaceholder: 'Runner-Up Pool C',
+    },
+  };
 }
 
 export function resolveBracketState(
   matches: readonly MatchRow[],
   poolsWithStandings: readonly PoolWithStandings[],
-  options: { mode?: KnockoutSeedingMode } = {},
 ): BracketState {
-  const mode: KnockoutSeedingMode = options.mode ?? 'performance';
-
   const sourceByCode = new Map<KnockoutMatchCode, MatchRow>();
   for (const match of matches) {
     if (match.stage !== 'group' && isKnockoutMatchCode(match.match_code)) {
@@ -326,14 +306,7 @@ export function resolveBracketState(
     }
   }
 
-  const poolByCode = new Map<string, PoolWithStandings>(
-    poolsWithStandings.map((item) => [item.pool.code.toUpperCase(), item]),
-  );
-
-  const allPoolStandings: PoolStandingEntry[] = poolsWithStandings.flatMap(
-    (item) => item.standings,
-  );
-  const seededGroupWinners = seedGroupWinners(poolsWithStandings, mode);
+  const directSeeds = seedDirectEightTeamBracket(poolsWithStandings);
   const validationErrors: BracketValidationError[] = [];
   const resolvedMap = {} as Record<KnockoutMatchCode, ResolvedKnockoutMatch>;
 
@@ -404,103 +377,40 @@ export function resolveBracketState(
     return resolved;
   };
 
-  const getActivePoolRunnerUpId = (code: string): string | null => {
-    const pool = poolByCode.get(code);
-    if (!pool || !poolHasStandingActivity(pool)) {
-      return null;
-    }
-    return pool.runnerUp?.teamId ?? null;
-  };
-
-  // 1. Resolve Play-Off Runner-Up matches (PO-1: RU A vs B, PO-2: RU C vs D, PO-3: RU E vs F)
-  const po1 = buildResolvedMatch(
-    KNOCKOUT_SLOT_TEMPLATES[0]!,
-    getActivePoolRunnerUpId('A'),
-    getActivePoolRunnerUpId('B'),
-  );
-  const po2 = buildResolvedMatch(
-    KNOCKOUT_SLOT_TEMPLATES[1]!,
-    getActivePoolRunnerUpId('C'),
-    getActivePoolRunnerUpId('D'),
-  );
-  const po3 = buildResolvedMatch(
-    KNOCKOUT_SLOT_TEMPLATES[2]!,
-    getActivePoolRunnerUpId('E'),
-    getActivePoolRunnerUpId('F'),
-  );
-
-  // Build effective Play-Off MatchRows with resolved participant IDs so computePlayoffBestTwo works cleanly
-  const effectivePlayoffRows: MatchRow[] = [po1, po2, po3].map((resolved, idx) => {
-    const source = sourceByCode.get(resolved.matchCode);
-    return {
-      id: source?.id ?? `derived-${resolved.matchCode}`,
-      tournament_id: source?.tournament_id ?? '',
-      stage: 'playoff',
-      pool_id: null,
-      match_code: resolved.matchCode,
-      label: resolved.label,
-      court_name: resolved.courtName,
-      race_to: resolved.raceTo,
-      team_a_id: resolved.teamAId,
-      team_b_id: resolved.teamBId,
-      team_a_placeholder: resolved.teamAPlaceholder,
-      team_b_placeholder: resolved.teamBPlaceholder,
-      score_a: resolved.scoreA,
-      score_b: resolved.scoreB,
-      winner_team_id: resolved.winnerTeamId,
-      status: resolved.status,
-      is_manual_override: resolved.isManualOverride,
-      override_reason: resolved.overrideReason,
-      sort_order: idx + 1,
-      updated_at: source?.updated_at ?? '',
-    };
-  });
-
-  const qfSourceMatches = matches.filter((match) => match.stage === 'qf');
-  const playoffBestTwo = computePlayoffBestTwo(
-    effectivePlayoffRows,
-    allPoolStandings,
-    qfSourceMatches,
-  );
-
-  // 2. Resolve Quarter Finals (QF-1..QF-4)
-  // QF-1: Group Winner #1 vs Play-Off Ticket #1
-  // QF-2: Group Winner #4 vs Group Winner #5
-  // QF-3: Group Winner #3 vs Group Winner #6
-  // QF-4: Group Winner #2 vs Play-Off Ticket #2
+  // 1. Resolve Quarter Finals (QF-1..QF-4) from direct 4-pool cross-seeding
   const qf1 = buildResolvedMatch(
-    KNOCKOUT_SLOT_TEMPLATES[3]!,
-    seededGroupWinners[0]?.teamId ?? null,
-    playoffBestTwo.ticketOneTeamId,
+    KNOCKOUT_SLOT_TEMPLATES[0]!,
+    directSeeds['QF-1'].teamAId,
+    directSeeds['QF-1'].teamBId,
   );
   const qf2 = buildResolvedMatch(
-    KNOCKOUT_SLOT_TEMPLATES[4]!,
-    seededGroupWinners[3]?.teamId ?? null,
-    seededGroupWinners[4]?.teamId ?? null,
+    KNOCKOUT_SLOT_TEMPLATES[1]!,
+    directSeeds['QF-2'].teamAId,
+    directSeeds['QF-2'].teamBId,
   );
   const qf3 = buildResolvedMatch(
-    KNOCKOUT_SLOT_TEMPLATES[5]!,
-    seededGroupWinners[2]?.teamId ?? null,
-    seededGroupWinners[5]?.teamId ?? null,
+    KNOCKOUT_SLOT_TEMPLATES[2]!,
+    directSeeds['QF-3'].teamAId,
+    directSeeds['QF-3'].teamBId,
   );
   const qf4 = buildResolvedMatch(
-    KNOCKOUT_SLOT_TEMPLATES[6]!,
-    seededGroupWinners[1]?.teamId ?? null,
-    playoffBestTwo.ticketTwoTeamId,
+    KNOCKOUT_SLOT_TEMPLATES[3]!,
+    directSeeds['QF-4'].teamAId,
+    directSeeds['QF-4'].teamBId,
   );
 
-  // 3. Resolve Semi Finals (SF-1: W(QF-1) vs W(QF-2), SF-2: W(QF-3) vs W(QF-4))
-  const sf1 = buildResolvedMatch(KNOCKOUT_SLOT_TEMPLATES[7]!, qf1.winnerTeamId, qf2.winnerTeamId);
-  const sf2 = buildResolvedMatch(KNOCKOUT_SLOT_TEMPLATES[8]!, qf3.winnerTeamId, qf4.winnerTeamId);
+  // 2. Resolve Semi Finals (SF-1: W(QF-1) vs W(QF-2), SF-2: W(QF-3) vs W(QF-4))
+  const sf1 = buildResolvedMatch(KNOCKOUT_SLOT_TEMPLATES[4]!, qf1.winnerTeamId, qf2.winnerTeamId);
+  const sf2 = buildResolvedMatch(KNOCKOUT_SLOT_TEMPLATES[5]!, qf3.winnerTeamId, qf4.winnerTeamId);
 
-  // 4. Resolve 3rd Place (L(SF-1) vs L(SF-2)) and Grand Final (W(SF-1) vs W(SF-2))
+  // 3. Resolve 3rd Place (L(SF-1) vs L(SF-2)) and Grand Final (W(SF-1) vs W(SF-2))
   const thirdPlace = buildResolvedMatch(
-    KNOCKOUT_SLOT_TEMPLATES[9]!,
+    KNOCKOUT_SLOT_TEMPLATES[6]!,
     sf1.loserTeamId,
     sf2.loserTeamId,
   );
   const grandFinal = buildResolvedMatch(
-    KNOCKOUT_SLOT_TEMPLATES[10]!,
+    KNOCKOUT_SLOT_TEMPLATES[7]!,
     sf1.winnerTeamId,
     sf2.winnerTeamId,
   );
@@ -512,10 +422,9 @@ export function resolveBracketState(
   };
 
   return {
-    mode,
+    mode: 'direct_cross_pool',
     matchesByCode: resolvedMap,
-    orderedMatches: [po1, po2, po3, qf1, qf2, qf3, qf4, sf1, sf2, thirdPlace, grandFinal],
-    playoffBestTwo,
+    orderedMatches: [qf1, qf2, qf3, qf4, sf1, sf2, thirdPlace, grandFinal],
     podium,
     validationErrors,
   };

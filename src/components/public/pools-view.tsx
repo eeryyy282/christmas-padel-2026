@@ -9,8 +9,8 @@ import {
   buildTeamSlotBadge,
   buildTeamsByIdMap,
   filterPoolsByTeamSearch,
+  formatGamePercentage,
   formatPlayerPairSubtitle,
-  formatSignedDiff,
   getPoolMatchesSummary,
   resolveMatchTeamDisplay,
 } from '@/lib/public-helpers';
@@ -25,15 +25,15 @@ const MATCH_STATUS_META: Record<MatchStatus, { label: string; className: string 
   },
   ongoing: {
     label: copy.knockout.matchStatus.ongoing,
-    className: 'bg-optic-lime font-bold text-court-navy',
+    className: 'bg-champagne font-bold text-pine',
   },
   completed: {
     label: copy.knockout.matchStatus.completed,
-    className: 'border border-emerald-200 bg-emerald-50 font-semibold text-success',
+    className: 'border border-emerald-200 bg-emerald-50 font-semibold text-pine',
   },
   walkover: {
     label: copy.knockout.matchStatus.walkover,
-    className: 'border border-amber-200 bg-amber-50 font-semibold text-warning',
+    className: 'border border-berry-border bg-berry-tint font-semibold text-berry',
   },
 };
 
@@ -73,7 +73,7 @@ function ColumnLegendPopover() {
     { abbr: copy.pools.columns.played, desc: copy.pools.columnDescriptions.played },
     { abbr: copy.pools.columns.wins, desc: copy.pools.columnDescriptions.wins },
     { abbr: copy.pools.columns.losses, desc: copy.pools.columnDescriptions.losses },
-    { abbr: copy.pools.columns.gameDiff, desc: copy.pools.columnDescriptions.gameDiff },
+    { abbr: copy.pools.columns.gamePercentage, desc: copy.pools.columnDescriptions.gamePercentage },
   ];
 
   return (
@@ -85,13 +85,13 @@ function ColumnLegendPopover() {
         onClick={() => setIsOpen((prev) => !prev)}
         className={`inline-flex h-10 items-center gap-1.5 rounded border px-3 text-xs font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-court-blue ${
           isOpen
-            ? 'border-court-navy bg-court-navy text-white'
-            : 'border-border bg-surface-elevated text-ink hover:border-court-navy/45'
+            ? 'border-pine bg-pine text-white'
+            : 'border-border bg-surface-elevated text-ink hover:border-pine/45'
         }`}
       >
         <Info
           aria-hidden="true"
-          className={`h-3.5 w-3.5 ${isOpen ? 'text-optic-lime' : 'text-court-blue'}`}
+          className={`h-3.5 w-3.5 ${isOpen ? 'text-champagne' : 'text-court-blue'}`}
         />
         <span>{copy.pools.infoButtonLabel}</span>
       </button>
@@ -105,21 +105,31 @@ function ColumnLegendPopover() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute right-0 top-[calc(100%+6px)] z-30 w-72 rounded-md border border-border bg-surface-elevated p-3 shadow-lg"
+            className="absolute right-0 top-[calc(100%+6px)] z-30 w-80 rounded-md border border-border bg-surface-elevated p-3.5 shadow-lg"
           >
-            <div className="mb-2 border-b border-border-subtle pb-1.5 text-xs font-bold text-ink">
+            <div className="mb-2.5 border-b border-border-subtle pb-1.5 text-xs font-bold text-ink">
               {copy.pools.infoPopoverTitle}
             </div>
             <dl className="space-y-2 text-xs">
               {items.map((item) => (
                 <div key={item.abbr} className="flex items-center gap-2.5">
-                  <dt className="font-scoreboard inline-flex h-6 min-w-[2rem] shrink-0 items-center justify-center rounded bg-court-navy px-1.5 text-[11px] font-bold leading-none text-optic-lime">
+                  <dt className="font-scoreboard inline-flex h-6 min-w-[2rem] shrink-0 items-center justify-center rounded bg-pine px-1.5 text-[11px] font-bold leading-none text-champagne">
                     {item.abbr}
                   </dt>
                   <dd className="leading-snug text-ink-muted">{item.desc}</dd>
                 </div>
               ))}
             </dl>
+
+            <div className="mt-3 rounded border border-pine-border bg-pine p-2.5 text-white">
+              <div className="text-[11px] font-bold text-champagne">{copy.pools.formulaTitle}</div>
+              <div className="font-scoreboard mt-1 text-[11px] font-semibold text-white">
+                {copy.pools.formulaExpression}
+              </div>
+              <p className="mt-1.5 border-t border-white/10 pt-1.5 text-[11px] leading-snug text-stone-200">
+                {copy.pools.tieBreakerOrderLabel}
+              </p>
+            </div>
           </motion.div>
         ) : null}
       </AnimatePresence>
@@ -142,19 +152,24 @@ function PoolCard({
   const [isMatchesOpen, setIsMatchesOpen] = useState(false);
   const disclosureId = useId();
 
-  const expectedTotal = matches.totalCount > 0 ? matches.totalCount : 6;
-  const completionPct = Math.min(100, Math.round((matches.completedCount / expectedTotal) * 100));
+  const teamCount = standings.length;
+  const defaultFixtureCount = teamCount >= 2 ? (teamCount * (teamCount - 1)) / 2 : 6;
+  const expectedTotal = matches.totalCount > 0 ? matches.totalCount : defaultFixtureCount;
+  const completionPct =
+    expectedTotal > 0
+      ? Math.min(100, Math.round((matches.completedCount / expectedTotal) * 100))
+      : 0;
   const showQualificationMarkers = poolHasStandingActivity(poolData) || matches.completedCount > 0;
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-md border border-border bg-surface-elevated transition-all duration-150 ease-out hover:border-court-navy/45 hover:shadow-xs">
-      {/* Dark Premier Court Header + 3px Bottom Completion Progress Bar */}
-      <header className="bg-court-navy text-white">
+    <article className="flex flex-col overflow-hidden rounded-md border border-border bg-surface-elevated transition-all duration-150 ease-out hover:border-pine/45 hover:shadow-xs">
+      {/* Deep Pine Emerald Header + 3px Champagne Gold Completion Progress Bar */}
+      <header className="bg-pine text-white">
         <div className="flex items-center justify-between gap-2 px-4 py-3">
           <div className="flex items-center gap-2.5">
             <span
               aria-hidden="true"
-              className="font-heading inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border border-white/15 bg-court-navy-elevated text-xs font-bold leading-none text-optic-lime"
+              className="font-heading inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border border-pine-border bg-pine-elevated text-xs font-bold leading-none text-champagne"
             >
               {pool.code}
             </span>
@@ -163,7 +178,7 @@ function PoolCard({
 
           <span
             className={`text-xs font-medium ${
-              matches.completedCount > 0 ? 'text-optic-lime' : 'text-slate-300'
+              matches.completedCount > 0 ? 'text-champagne' : 'text-stone-300'
             }`}
           >
             <span className="font-scoreboard-inline font-semibold">
@@ -174,10 +189,10 @@ function PoolCard({
         </div>
 
         {/* 3px Completion Progress Bar along header bottom edge */}
-        <div className="h-[3px] w-full bg-court-navy-elevated">
+        <div className="h-[3px] w-full bg-pine-elevated">
           <div
             style={{ width: `${completionPct}%` }}
-            className="h-full bg-optic-lime transition-[width] duration-300 ease-out"
+            className="h-full bg-champagne transition-[width] duration-300 ease-out"
           />
         </div>
       </header>
@@ -204,8 +219,8 @@ function PoolCard({
               <th scope="col" className="w-8 px-1.5 py-2 text-right">
                 {copy.pools.columns.losses}
               </th>
-              <th scope="col" className="w-13 py-2 pl-1.5 pr-3.5 text-right">
-                {copy.pools.columns.gameDiff}
+              <th scope="col" className="w-16 py-2 pl-1.5 pr-3.5 text-right">
+                {copy.pools.columns.gamePercentage}
               </th>
             </tr>
           </thead>
@@ -218,24 +233,25 @@ function PoolCard({
               const isQualifiedRunnerUp = showQualificationMarkers && entry.rank === 2;
               const isSearchHit = matchedTeamIds.has(entry.teamId);
               const hasTeamActivity = entry.played > 0 || entry.isManualOverride;
+              const percentageLabel = formatGamePercentage(entry.gamePercentage);
 
               const rowBgClass = isSearchHit
-                ? 'bg-blue-50/85 ring-2 ring-inset ring-court-blue'
+                ? 'bg-emerald-50/90 ring-2 ring-inset ring-court-blue'
                 : isQualifiedWinner
-                  ? 'bg-slate-50/90'
+                  ? 'bg-emerald-50/45'
                   : isQualifiedRunnerUp
                     ? 'bg-amber-50/35'
                     : 'bg-surface-elevated';
 
               const leftBorderClass = isQualifiedWinner
-                ? 'border-l-4 border-l-court-navy pl-2.5'
+                ? 'border-l-4 border-l-pine pl-2.5'
                 : isQualifiedRunnerUp
-                  ? 'border-l-4 border-l-bronze pl-2.5'
+                  ? 'border-l-4 border-l-champagne-dark pl-2.5'
                   : 'pl-3.5';
 
               let rankPillClass = 'text-ink-muted';
               if (isQualifiedWinner) {
-                rankPillClass = 'bg-court-navy font-bold text-optic-lime';
+                rankPillClass = 'bg-pine font-bold text-champagne';
               } else if (isQualifiedRunnerUp) {
                 rankPillClass = 'border border-amber-300 bg-amber-100 font-bold text-amber-900';
               }
@@ -260,7 +276,7 @@ function PoolCard({
                       </span>
                       <span
                         className={`font-heading text-sm font-semibold leading-snug ${
-                          isSearchHit ? 'font-bold text-court-blue' : 'text-ink'
+                          isSearchHit ? 'font-bold text-pine' : 'text-ink'
                         }`}
                       >
                         {entry.displayName}
@@ -303,20 +319,23 @@ function PoolCard({
                   <td className="font-scoreboard px-1.5 py-2.5 text-right text-sm font-medium text-ink-muted">
                     {entry.losses}
                   </td>
-                  <td className="py-2.5 pl-1.5 pr-3.5 text-right">
-                    {hasTeamActivity && entry.gameDiff !== 0 ? (
+                  <td
+                    title={`${entry.gamesWon}–${entry.gamesLost} game`}
+                    className="py-2.5 pl-1.5 pr-3.5 text-right"
+                  >
+                    {hasTeamActivity ? (
                       <span
-                        className={`font-scoreboard inline-flex h-6 min-w-[2.25rem] items-center justify-center rounded border px-1.5 text-xs font-bold leading-none ${
-                          entry.gameDiff > 0
-                            ? 'border-emerald-200/80 bg-emerald-50 text-success'
-                            : 'border-red-200/70 bg-red-50/80 text-danger'
+                        className={`font-scoreboard inline-flex h-6 min-w-[3.25rem] items-center justify-center rounded border px-1.5 text-xs font-bold leading-none ${
+                          entry.gamePercentage >= 50
+                            ? 'border-emerald-200 bg-emerald-50 text-pine'
+                            : 'border-border bg-surface-subtle text-ink-muted'
                         }`}
                       >
-                        {formatSignedDiff(entry.gameDiff)}
+                        {percentageLabel}
                       </span>
                     ) : (
                       <span className="font-scoreboard text-sm font-medium text-ink-muted">
-                        {formatSignedDiff(entry.gameDiff)}
+                        {percentageLabel}
                       </span>
                     )}
                   </td>
@@ -435,7 +454,7 @@ function PoolCard({
                                 <span
                                   className={`font-scoreboard inline-flex h-6 min-w-[1.75rem] items-center justify-center rounded px-1.5 text-xs font-bold leading-none ${
                                     aWon
-                                      ? 'bg-court-navy text-optic-lime'
+                                      ? 'bg-pine text-champagne'
                                       : 'border border-border bg-surface-elevated text-ink'
                                   }`}
                                 >
@@ -447,7 +466,7 @@ function PoolCard({
                                 <span
                                   className={`font-scoreboard inline-flex h-6 min-w-[1.75rem] items-center justify-center rounded px-1.5 text-xs font-bold leading-none ${
                                     bWon
-                                      ? 'bg-court-navy text-optic-lime'
+                                      ? 'bg-pine text-champagne'
                                       : 'border border-border bg-surface-elevated text-ink'
                                   }`}
                                 >
@@ -527,7 +546,7 @@ export function PoolsView() {
 
   return (
     <section aria-labelledby={headingId} className="space-y-4">
-      {/* Group Stage Control Bar: Title + Search Input + Pathway Chips + Column Info Popover */}
+      {/* Group Stage Control Bar: Title + Qualification Pathway Chips + Single-Clear Search + Column Info Popover */}
       <div className="rounded-md border border-border bg-surface-elevated p-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-3">
@@ -535,16 +554,16 @@ export function PoolsView() {
               {copy.pools.title}
             </h2>
 
-            {/* Dual-Tone Segmented Qualification Pathway Chips (Zero arrow text or arrow icons) */}
+            {/* Official Direct Qualification Tags: [1] Juara Pool | 8 Besar & [2] Runner-Up | 8 Besar */}
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="inline-flex items-stretch divide-x divide-border overflow-hidden rounded-md border border-border bg-surface-elevated font-semibold">
                 <span className="inline-flex items-center gap-2 px-2.5 py-1.5 text-ink">
-                  <span className="font-scoreboard inline-flex h-5 w-5 shrink-0 items-center justify-center rounded bg-court-navy text-xs font-bold leading-none text-optic-lime">
+                  <span className="font-scoreboard inline-flex h-5 w-5 shrink-0 items-center justify-center rounded bg-pine text-xs font-bold leading-none text-champagne">
                     1
                   </span>
                   <span className="leading-none">{copy.pools.pathway.winnerBadge}</span>
                 </span>
-                <span className="inline-flex items-center bg-surface-subtle px-2.5 py-1.5 font-bold leading-none text-court-navy">
+                <span className="inline-flex items-center bg-surface-subtle px-2.5 py-1.5 font-bold leading-none text-pine">
                   {copy.pools.pathway.winnerTarget}
                 </span>
               </span>
@@ -563,9 +582,9 @@ export function PoolsView() {
             </div>
           </div>
 
-          {/* Quick Search + Interactive Column Info Popover */}
+          {/* Quick Search (type="text" + role="searchbox" -> single custom X clear button only) + Legend Popover */}
           <div className="flex items-center gap-2">
-            <div className="relative flex-1 sm:w-64 lg:w-72">
+            <search className="relative flex-1 sm:w-64 lg:w-72">
               <label htmlFor={searchInputId} className="sr-only">
                 {copy.pools.searchAriaLabel}
               </label>
@@ -575,11 +594,19 @@ export function PoolsView() {
               />
               <input
                 id={searchInputId}
-                type="search"
+                type="text"
+                role="searchbox"
+                aria-label={copy.pools.searchAriaLabel}
+                inputMode="search"
+                enterKeyHint="search"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
                 value={rawSearch}
                 onChange={(e) => setRawSearch(e.target.value)}
                 placeholder={copy.pools.searchPlaceholder}
-                className="h-10 w-full rounded border border-border bg-surface-subtle pl-9 pr-8 text-xs text-ink transition-colors duration-150 placeholder:text-ink-muted hover:border-court-navy/45 focus:bg-surface-elevated focus-visible:border-court-blue focus-visible:outline-2 focus-visible:outline-court-blue"
+                className="h-10 w-full rounded border border-border bg-surface-subtle pl-9 pr-8 text-xs text-ink transition-colors duration-150 placeholder:text-ink-muted hover:border-pine/45 focus:bg-surface-elevated focus-visible:border-court-blue focus-visible:outline-2 focus-visible:outline-court-blue"
               />
               {rawSearch ? (
                 <button
@@ -594,7 +621,7 @@ export function PoolsView() {
                   <X aria-hidden="true" className="h-3.5 w-3.5" />
                 </button>
               ) : null}
-            </div>
+            </search>
 
             <ColumnLegendPopover />
           </div>
@@ -635,13 +662,14 @@ export function PoolsView() {
               setRawSearch('');
               setDebouncedSearch('');
             }}
-            className="inline-flex h-10 shrink-0 items-center rounded bg-court-navy px-3.5 text-xs font-bold text-white transition-colors hover:bg-court-navy-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-court-blue"
+            className="inline-flex h-10 shrink-0 items-center rounded bg-pine px-3.5 text-xs font-bold text-white transition-colors hover:bg-pine-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-court-blue"
           >
             {copy.pools.resetSearchButton}
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        /* Symmetrical 1-col mobile -> 2x2 md+ grid for 4 Pools (supports additional pools cleanly) */
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {searchResult.filteredPools.map((poolData) => (
             <PoolCard
               key={poolData.pool.id}

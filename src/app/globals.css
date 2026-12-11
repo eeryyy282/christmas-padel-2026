@@ -1,33 +1,50 @@
 @import 'tailwindcss';
 
 @theme inline {
-  --color-court-navy: #0b1f3a;
-  --color-court-navy-elevated: #132b4c;
-  --color-optic-lime: #c8f526;
-  --color-optic-lime-hover: #b4e01e;
-  --color-court-blue: #1d4ed8;
-  --color-bronze: #b45309;
-  --color-champagne-gold: #f59e0b;
-  --color-champagne-gold-deep: #d97706;
+  /* Festive Padel Club — Primary Dark Surface: Deep Pine Emerald */
+  --color-pine: #0d2e26;
+  --color-pine-elevated: #154036;
+  --color-pine-border: #1f5447;
+
+  /* Festive Padel Club — Primary Bright Accent: Champagne Gold */
+  --color-champagne: #f5c451;
+  --color-champagne-hover: #eab308;
+  --color-champagne-dark: #a16207;
+
+  /* Festive Padel Club — Secondary Festive Accent: Berry Crimson */
+  --color-berry: #be123c;
+  --color-berry-tint: #fff1f2;
+  --color-berry-border: #fecdd3;
+
+  /* Semantic Aliases across Public & Admin Scoreboard Components */
+  --color-court-navy: #0d2e26;
+  --color-court-navy-elevated: #154036;
+  --color-optic-lime: #f5c451;
+  --color-optic-lime-hover: #eab308;
+  --color-court-blue: #0f5142;
+  --color-bronze: #a16207;
+  --color-champagne-gold: #f5c451;
+  --color-champagne-gold-deep: #a16207;
   --color-champagne-gold-soft: #fde68a;
   --color-silver-medal: #94a3b8;
 
-  --color-surface: #f1f5f9;
+  /* Warm Ivory Canvas & Crisp Card Hierarchy */
+  --color-surface: #faf8f5;
   --color-surface-elevated: #ffffff;
-  --color-surface-subtle: #f8fafc;
-  --color-surface-muted: #e2e8f0;
-  --color-ink: #0f172a;
-  --color-ink-muted: #475569;
-  --color-border: #cbd5e1;
-  --color-border-subtle: #e2e8f0;
-  --color-connector: #cbd5e1;
+  --color-surface-subtle: #f4f1eb;
+  --color-surface-muted: #ebe6dd;
+  --color-ink: #16241f;
+  --color-ink-muted: #4b5e57;
+  --color-border: #e5e0d8;
+  --color-border-subtle: #ede9e1;
+  --color-connector: #cfc8bc;
 
-  --color-accent: #0b1f3a;
-  --color-accent-hover: #132b4c;
-  --color-accent-subtle: #e2e8f0;
+  --color-accent: #0d2e26;
+  --color-accent-hover: #154036;
+  --color-accent-subtle: #ebe6dd;
   --color-success: #15803d;
   --color-warning: #b45309;
-  --color-danger: #b91c1c;
+  --color-danger: #be123c;
 
   --font-heading: var(--font-plus-jakarta-sans), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
@@ -49,6 +66,14 @@
   h4 {
     font-family: var(--font-heading);
   }
+
+  input[type='search']::-webkit-search-cancel-button,
+  input[type='search']::-webkit-search-decoration,
+  input[role='searchbox']::-webkit-search-cancel-button,
+  input[role='searchbox']::-webkit-search-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+  }
 }
 
 .font-scoreboard {
@@ -64,12 +89,12 @@
   letter-spacing: -0.02em;
 }
 
-/* Subtle architectural padel-court hairline geometry (<= 5% opacity, zero glow/blobs) */
+/* Subtle architectural padel-court hairline geometry on Deep Pine Emerald (<= 5% opacity) */
 .court-header-pattern {
-  background-color: var(--color-court-navy);
+  background-color: var(--color-pine);
   background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+    linear-gradient(to right, rgba(245, 196, 81, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
   background-size: 96px 48px;
   background-position: center top;
 }
@@ -85,7 +110,7 @@ dialog:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background-color: rgba(11, 31, 58, 0.55);
+  background-color: rgba(13, 46, 38, 0.58);
 }
 
 /* Tasteful GPU-friendly idle animations (transform & opacity only) */
@@ -122,10 +147,10 @@ dialog::backdrop {
 @keyframes court-shimmer {
   0%,
   100% {
-    opacity: 0.32;
+    opacity: 0.34;
   }
   50% {
-    opacity: 0.6;
+    opacity: 0.62;
   }
 }
 
@@ -181,6 +206,20 @@ dialog::backdrop {
   animation: rally-impact 4.6s ease-out infinite;
 }
 
+@keyframes timeline-flow {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.animate-timeline-flow {
+  animation: timeline-flow 2s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -199,7 +238,8 @@ dialog::backdrop {
   }
 
   .animate-court-shimmer,
-  .animate-rally-impact {
+  .animate-rally-impact,
+  .animate-timeline-flow {
     animation: none !important;
   }
 }

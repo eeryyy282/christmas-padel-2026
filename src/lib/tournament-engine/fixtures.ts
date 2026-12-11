@@ -5,44 +5,49 @@ import type {
   GroupFixtureInsert,
 } from './types';
 
+function compareTeamOrder(a: TeamRow, b: TeamRow): number {
+  const slotA = a.slot_number ?? Number.MAX_SAFE_INTEGER;
+  const slotB = b.slot_number ?? Number.MAX_SAFE_INTEGER;
+  if (slotA !== slotB) {
+    return slotA - slotB;
+  }
+  return a.id.localeCompare(b.id);
+}
+
+/**
+ * Deterministic circle-method round-robin scheduler supporting any pool size from 2 to 8+ teams:
+ * - 4 teams -> 3 balanced court rounds (6 matches total)
+ * - 5 teams -> 5 balanced court rounds with 1 rotating bye per round (10 matches total)
+ * No team is ever scheduled twice within the same round.
+ */
 function buildBalancedPairings(orderedTeams: readonly TeamRow[]): Array<[TeamRow, TeamRow]> {
   const count = orderedTeams.length;
   if (count < 2) {
     return [];
   }
 
-  // Standard 3-round balanced schedule for 4-team pools (no pair plays twice in the same round)
-  if (count === 4) {
-    const [t1, t2, t3, t4] = orderedTeams;
-    if (t1 && t2 && t3 && t4) {
-      return [
-        [t1, t2],
-        [t3, t4],
-        [t1, t3],
-        [t2, t4],
-        [t1, t4],
-        [t2, t3],
-      ];
-    }
-  }
-
-  // General deterministic circle-method round-robin for other pool sizes
   const participants: Array<TeamRow | null> = [...orderedTeams];
   if (participants.length % 2 === 1) {
     participants.push(null);
   }
 
   const n = participants.length;
-  const pairings: Array<[TeamRow, TeamRow]> = [];
+  const rounds: Array<Array<[TeamRow, TeamRow]>> = [];
 
   for (let round = 0; round < n - 1; round += 1) {
+    const roundMatches: Array<[TeamRow, TeamRow]> = [];
+
     for (let i = 0; i < n / 2; i += 1) {
-      const home = participants[i];
-      const away = participants[n - 1 - i];
-      if (home && away) {
-        pairings.push([home, away]);
+      const first = participants[i];
+      const second = participants[n - 1 - i];
+      if (first && second) {
+        const orderedPair: [TeamRow, TeamRow] =
+          compareTeamOrder(first, second) <= 0 ? [first, second] : [second, first];
+        roundMatches.push(orderedPair);
       }
     }
+
+    rounds.push(roundMatches);
 
     const last = participants.pop();
     if (last !== undefined) {
@@ -50,7 +55,19 @@ function buildBalancedPairings(orderedTeams: readonly TeamRow[]): Array<[TeamRow
     }
   }
 
-  return pairings;
+  // Reverse round order so Round 1 opens naturally with Slot 1 vs Slot 2
+  rounds.reverse();
+  for (const roundMatches of rounds) {
+    roundMatches.sort((pairA, pairB) => {
+      const firstCmp = compareTeamOrder(pairA[0], pairB[0]);
+      if (firstCmp !== 0) {
+        return firstCmp;
+      }
+      return compareTeamOrder(pairA[1], pairB[1]);
+    });
+  }
+
+  return rounds.flat();
 }
 
 export function generateRoundRobinFixtures(
@@ -58,16 +75,7 @@ export function generateRoundRobinFixtures(
 ): GenerateRoundRobinResult {
   const { tournamentId, pool, teams, existingMatches = [], raceTo = 4 } = input;
 
-  const poolTeams = [...teams]
-    .filter((team) => team.pool_id === pool.id)
-    .sort((a, b) => {
-      const slotA = a.slot_number ?? Number.MAX_SAFE_INTEGER;
-      const slotB = b.slot_number ?? Number.MAX_SAFE_INTEGER;
-      if (slotA !== slotB) {
-        return slotA - slotB;
-      }
-      return a.id.localeCompare(b.id);
-    });
+  const poolTeams = [...teams].filter((team) => team.pool_id === pool.id).sort(compareTeamOrder);
 
   const existingCodes = new Set<string>(
     existingMatches
@@ -97,7 +105,7 @@ export function generateRoundRobinFixtures(
       stage: 'group',
       pool_id: pool.id,
       match_code: matchCode,
-      label: `GRUP ${normalizedPoolCode} - MATCH ${matchNumber}`,
+      label: `POOL ${normalizedPoolCode} - MATCH ${matchNumber}`,
       court_name: null,
       race_to: raceTo,
       team_a_id: teamA.id,

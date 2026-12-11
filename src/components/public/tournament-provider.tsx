@@ -16,19 +16,17 @@ import {
   selectActiveRundownItem,
   type ActiveRundownSelection,
   type EffectiveRundownItem,
+  type ResolvedRulesConfig,
 } from '@/lib/public-helpers';
 import {
   fetchTournamentSnapshotClient,
   type TournamentSnapshot,
 } from '@/lib/queries/tournament-shared';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
-import type { RulesConfig } from '@/lib/supabase/types';
 import {
   computeAllPoolStandings,
-  computePlayoffBestTwo,
   resolveBracketState,
   type BracketState,
-  type PlayoffBestTwoResult,
   type PoolWithStandings,
 } from '@/lib/tournament-engine';
 
@@ -38,10 +36,9 @@ export interface TournamentContextValue {
   snapshot: TournamentSnapshot;
   effectiveRundownItems: EffectiveRundownItem[];
   connectionStatus: RealtimeConnectionStatus;
-  rulesConfig: RulesConfig;
+  rulesConfig: ResolvedRulesConfig;
   activeRundown: ActiveRundownSelection | null;
   poolStandings: PoolWithStandings[];
-  playoffResult: PlayoffBestTwoResult;
   bracketState: BracketState;
   refreshNow: () => Promise<void>;
 }
@@ -244,16 +241,9 @@ export function TournamentProvider({ initialSnapshot, children }: TournamentProv
     return computeAllPoolStandings(snapshot.pools, snapshot.teams, groupMatches);
   }, [snapshot.matches, snapshot.pools, snapshot.teams]);
 
-  const playoffResult = useMemo(() => {
-    const playoffMatches = snapshot.matches.filter((match) => match.stage === 'playoff');
-    const qfMatches = snapshot.matches.filter((match) => match.stage === 'qf');
-    const allStandingEntries = poolStandings.flatMap((pool) => pool.standings);
-    return computePlayoffBestTwo(playoffMatches, allStandingEntries, qfMatches);
-  }, [poolStandings, snapshot.matches]);
-
   const bracketState = useMemo(() => {
     const knockoutMatches = snapshot.matches.filter((match) => match.stage !== 'group');
-    return resolveBracketState(knockoutMatches, poolStandings, { mode: 'performance' });
+    return resolveBracketState(knockoutMatches, poolStandings);
   }, [poolStandings, snapshot.matches]);
 
   const value = useMemo<TournamentContextValue>(
@@ -264,7 +254,6 @@ export function TournamentProvider({ initialSnapshot, children }: TournamentProv
       rulesConfig,
       activeRundown,
       poolStandings,
-      playoffResult,
       bracketState,
       refreshNow: performRefresh,
     }),
@@ -274,7 +263,6 @@ export function TournamentProvider({ initialSnapshot, children }: TournamentProv
       connectionStatus,
       effectiveRundownItems,
       performRefresh,
-      playoffResult,
       poolStandings,
       rulesConfig,
       snapshot,

@@ -13,7 +13,7 @@ export const upsertTeamSchema = z
       .number()
       .int(copy.validation.slotRange)
       .min(1, copy.validation.slotRange)
-      .max(4, copy.validation.slotRange)
+      .max(8, copy.validation.slotRange)
       .nullable()
       .optional(),
   })
