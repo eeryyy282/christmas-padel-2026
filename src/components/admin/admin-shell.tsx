@@ -1,6 +1,6 @@
 'use client';
 
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   CalendarClock,
   ExternalLink,
@@ -13,7 +13,6 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
 import {
   useCallback,
   useEffect,
@@ -28,7 +27,7 @@ import {
 import { PadelRacketEmblem } from '@/components/ui/padel-illustrations';
 import { id as copy } from '@/i18n/id';
 import { signOutAdminAction } from '@/lib/actions/auth';
-import { parseAdminTabParam, type AdminTabKey } from '@/lib/public-helpers';
+import { buildTabUrl, parseAdminTabParam, type AdminTabKey } from '@/lib/public-helpers';
 import type { TournamentSnapshotResult } from '@/lib/queries/tournament-shared';
 import type { AdminSessionContext } from '@/lib/supabase/server';
 import { EventSettingsForm } from './event-settings-form';
@@ -61,11 +60,10 @@ function isPointOutsideDialog(dialog: HTMLDialogElement, clientX: number, client
 }
 
 export function AdminShell({ session, snapshotResult, initialTab }: AdminShellProps) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
   const dialogBaseId = useId();
   const [activeTab, setActiveTab] = useState<AdminTabKey>(initialTab);
   const [isLoggingOut, startLogoutTransition] = useTransition();
+  const tablistRef = useRef<HTMLDivElement | null>(null);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const logoutDialogRef = useRef<HTMLDialogElement | null>(null);
   const cancelLogoutButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -74,7 +72,7 @@ export function AdminShell({ session, snapshotResult, initialTab }: AdminShellPr
   const openLogoutModal = useCallback(() => {
     backdropPointerDownRef.current = false;
     logoutDialogRef.current?.showModal();
-    cancelLogoutButtonRef.current?.focus();
+    cancelLogoutButtonRef.current?.focus({ preventScroll: true });
   }, []);
 
   const closeLogoutModal = useCallback(() => {
@@ -128,23 +126,45 @@ export function AdminShell({ session, snapshotResult, initialTab }: AdminShellPr
   }, [isLoggingOut]);
 
   useEffect(() => {
-    const paramTab = searchParams.get('tab');
-    if (paramTab !== null) {
-      setActiveTab(parseAdminTabParam(paramTab));
+    const handlePopState = () => {
+      const params = new URLSearchParams(window.location.search);
+      setActiveTab(parseAdminTabParam(params.get('tab')));
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, []);
+
+  const handleSelectTab = useCallback((nextTab: AdminTabKey, index: number) => {
+    setActiveTab(nextTab);
+
+    const tablist = tablistRef.current;
+    const tabEl = tabRefs.current[index];
+    if (tablist && tabEl) {
+      const tabLeft = tabEl.offsetLeft;
+      const tabRight = tabLeft + tabEl.offsetWidth;
+      if (tabLeft < tablist.scrollLeft) {
+        tablist.scrollTo({ left: tabLeft, behavior: 'smooth' });
+      } else if (tabRight > tablist.scrollLeft + tablist.clientWidth) {
+        tablist.scrollTo({ left: tabRight - tablist.clientWidth, behavior: 'smooth' });
+      }
     }
-  }, [searchParams]);
 
-  const handleSelectTab = useCallback(
-    (nextTab: AdminTabKey, index: number) => {
-      setActiveTab(nextTab);
-      tabRefs.current[index]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-
-      const nextParams = new URLSearchParams(searchParams.toString());
-      nextParams.set('tab', nextTab);
-      router.replace(`?${nextParams.toString()}`, { scroll: false });
-    },
-    [router, searchParams],
-  );
+    if (typeof window !== 'undefined') {
+      const nextUrl = buildTabUrl(
+        window.location.pathname,
+        window.location.search,
+        nextTab,
+        window.location.hash,
+      );
+      const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (currentUrl !== nextUrl) {
+        window.history.replaceState(null, '', nextUrl);
+      }
+    }
+  }, []);
 
   const handleTabKeyDown = useCallback((event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const lastIndex = ADMIN_TABS.length - 1;
@@ -162,7 +182,7 @@ export function AdminShell({ session, snapshotResult, initialTab }: AdminShellPr
 
     if (targetIndex !== null) {
       event.preventDefault();
-      tabRefs.current[targetIndex]?.focus();
+      tabRefs.current[targetIndex]?.focus({ preventScroll: true });
     }
   }, []);
 
@@ -237,6 +257,7 @@ export function AdminShell({ session, snapshotResult, initialTab }: AdminShellPr
       >
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div
+            ref={tablistRef}
             role="tablist"
             aria-label={copy.admin.nav.ariaLabel}
             className="flex gap-6 overflow-x-auto"
@@ -277,7 +298,7 @@ export function AdminShell({ session, snapshotResult, initialTab }: AdminShellPr
         </div>
       </nav>
 
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+      <main className="mx-auto min-h-[60vh] max-w-6xl px-4 py-6 sm:px-6">
         {!snapshotResult.ok ? (
           <div className="rounded-md border border-border border-l-4 border-l-danger bg-surface-elevated p-6">
             <h2 className="text-base font-bold text-ink">{copy.publicStates.loadErrorTitle}</h2>
@@ -293,33 +314,30 @@ export function AdminShell({ session, snapshotResult, initialTab }: AdminShellPr
             </p>
           </div>
         ) : (
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={activeTab}
-              role="tabpanel"
-              aria-labelledby={`admin-tab-${activeTab}`}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.18, ease: 'easeOut' }}
-            >
-              {activeTab === 'rundown' ? (
-                <RundownManager
-                  tournamentId={snapshot.tournament.id}
-                  eventDate={snapshot.tournament.event_date}
-                  initialItems={snapshot.rundownItems}
-                />
-              ) : null}
+          <motion.div
+            key={activeTab}
+            role="tabpanel"
+            aria-labelledby={`admin-tab-${activeTab}`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.14, ease: 'easeOut' }}
+          >
+            {activeTab === 'rundown' ? (
+              <RundownManager
+                tournamentId={snapshot.tournament.id}
+                eventDate={snapshot.tournament.event_date}
+                initialItems={snapshot.rundownItems}
+              />
+            ) : null}
 
-              {activeTab === 'pools' ? <PoolsTeamsManager snapshot={snapshot} /> : null}
+            {activeTab === 'pools' ? <PoolsTeamsManager snapshot={snapshot} /> : null}
 
-              {activeTab === 'knockout' ? <KnockoutManager snapshot={snapshot} /> : null}
+            {activeTab === 'knockout' ? <KnockoutManager snapshot={snapshot} /> : null}
 
-              {activeTab === 'settings' ? (
-                <EventSettingsForm tournament={snapshot.tournament} />
-              ) : null}
-            </motion.div>
-          </AnimatePresence>
+            {activeTab === 'settings' ? (
+              <EventSettingsForm tournament={snapshot.tournament} />
+            ) : null}
+          </motion.div>
         )}
       </main>
 

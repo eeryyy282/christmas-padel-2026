@@ -1,6 +1,5 @@
 'use client';
 
-import { AnimatePresence, motion } from 'framer-motion';
 import { CheckCircle2, Radio, Timer } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { id as copy } from '@/i18n/id';
@@ -45,7 +44,7 @@ export function MatchdayCountdown({
 
   if (hasOngoingSession) {
     return (
-      <div className="inline-flex h-8 items-center gap-2 rounded border border-champagne/45 bg-pine-elevated px-3 text-xs font-bold text-champagne">
+      <div className="inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded border border-champagne/45 bg-pine-elevated px-3 text-xs font-bold text-champagne">
         <span className="relative flex h-2 w-2">
           <span
             aria-hidden="true"
@@ -64,17 +63,17 @@ export function MatchdayCountdown({
 
   if (allSessionsCompleted) {
     return (
-      <div className="inline-flex h-8 items-center gap-2 rounded border border-pine-border bg-pine-elevated px-3 text-xs font-semibold text-stone-200">
+      <div className="inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded border border-pine-border bg-pine-elevated px-3 text-xs font-semibold text-stone-200">
         <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5 text-champagne" />
         <span>{copy.header.countdown.eventCompleted}</span>
       </div>
     );
   }
 
-  // Hydration-safe static badge prior to client mount
+  // Hydration-safe static badge prior to client mount (identical h-8 height to live timer)
   if (nowMs === null || targetMs === null) {
     return (
-      <div className="inline-flex h-8 items-center gap-2 rounded border border-pine-border bg-pine-elevated px-3 text-xs font-semibold text-stone-200">
+      <div className="inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded border border-pine-border bg-pine-elevated px-3 text-xs font-semibold text-stone-200">
         <Timer aria-hidden="true" className="h-3.5 w-3.5 text-champagne" />
         <span>
           {copy.header.countdown.kickoffPrefix} ·{' '}
@@ -89,7 +88,7 @@ export function MatchdayCountdown({
   const parts = computeCountdownParts(targetMs, nowMs);
   if (parts.isReached) {
     return (
-      <div className="inline-flex h-8 items-center gap-2 rounded border border-champagne/35 bg-pine-elevated px-3 text-xs font-semibold text-white">
+      <div className="inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded border border-champagne/35 bg-pine-elevated px-3 text-xs font-semibold text-white">
         <span className="relative flex h-2 w-2">
           <span
             aria-hidden="true"
@@ -116,35 +115,27 @@ export function MatchdayCountdown({
     <div
       role="timer"
       aria-label={copy.header.countdown.upcomingLabel}
-      className="inline-flex min-h-8 flex-wrap items-center gap-2.5 rounded border border-pine-border bg-pine-elevated px-3 py-1"
+      className="inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded border border-pine-border bg-pine-elevated px-2.5 [overflow-anchor:none] sm:gap-2.5 sm:px-3"
     >
-      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-200">
+      <span className="hidden items-center gap-1.5 text-xs font-semibold text-stone-200 sm:inline-flex">
         <Timer aria-hidden="true" className="h-3.5 w-3.5 text-champagne" />
         {copy.header.countdown.upcomingLabel}
       </span>
+      <Timer aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-champagne sm:hidden" />
 
       <span aria-hidden="true" className="hidden h-3.5 w-px bg-pine-border sm:inline-block" />
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5 sm:gap-2">
         {segments.map((segment, index) => (
-          <div key={segment.unit} className="inline-flex items-baseline gap-1">
-            <span className="relative inline-flex overflow-hidden">
-              <AnimatePresence mode="popLayout" initial={false}>
-                <motion.span
-                  key={segment.value}
-                  initial={{ y: 6, opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  exit={{ y: -6, opacity: 0 }}
-                  transition={{ duration: 0.16, ease: 'easeOut' }}
-                  className="font-scoreboard inline-block text-sm font-bold text-champagne"
-                >
-                  {segment.value}
-                </motion.span>
-              </AnimatePresence>
+          <div key={segment.unit} className="inline-flex items-baseline gap-0.5 sm:gap-1">
+            <span className="font-scoreboard inline-block w-[2ch] text-center text-xs font-bold leading-none text-champagne sm:text-sm">
+              {segment.value}
             </span>
-            <span className="text-[11px] font-medium text-stone-200">{segment.unit}</span>
+            <span className="text-[10px] font-medium leading-none text-stone-200 sm:text-[11px]">
+              {segment.unit}
+            </span>
             {index < segments.length - 1 ? (
-              <span aria-hidden="true" className="ml-0.5 text-xs text-stone-400">
+              <span aria-hidden="true" className="ml-0.5 text-xs leading-none text-stone-400">
                 :
               </span>
             ) : null}

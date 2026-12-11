@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { Suspense } from 'react';
 import { AdminShell } from '@/components/admin/admin-shell';
 import { id as copy } from '@/i18n/id';
 import { signOutAdminAction } from '@/lib/actions/auth';
@@ -86,12 +85,6 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
   const initialTab = parseAdminTabParam(resolvedParams.tab);
 
   return (
-    <Suspense fallback={null}>
-      <AdminShell
-        session={access.session}
-        snapshotResult={snapshotResult}
-        initialTab={initialTab}
-      />
-    </Suspense>
+    <AdminShell session={access.session} snapshotResult={snapshotResult} initialTab={initialTab} />
   );
 }

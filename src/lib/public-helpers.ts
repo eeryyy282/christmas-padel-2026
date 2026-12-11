@@ -150,6 +150,19 @@ export function parseAdminTabParam(raw: string | string[] | null | undefined): A
   return 'rundown';
 }
 
+export function buildTabUrl(
+  pathname: string,
+  currentSearch: string,
+  nextTab: string,
+  hash = '',
+): string {
+  const params = new URLSearchParams(currentSearch);
+  params.set('tab', nextTab);
+  const queryString = params.toString();
+  const normalizedPath = pathname || '/';
+  return `${normalizedPath}${queryString ? `?${queryString}` : ''}${hash}`;
+}
+
 export function formatTimeWib(timeValue: string): string {
   const trimmed = timeValue.trim();
   const match = /^([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/.exec(trimmed);

@@ -1,11 +1,10 @@
 'use client';
 
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { CalendarClock, ScrollText, Trophy, Users, type LucideIcon } from 'lucide-react';
-import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { id as copy } from '@/i18n/id';
-import { parseTabParam, type PublicTabKey } from '@/lib/public-helpers';
+import { buildTabUrl, parseTabParam, type PublicTabKey } from '@/lib/public-helpers';
 import { BracketView } from './bracket-view';
 import { EventHeader } from './event-header';
 import { PoolsView } from './pools-view';
@@ -30,29 +29,51 @@ interface PublicTournamentShellProps {
 }
 
 export function PublicTournamentShell({ initialTab }: PublicTournamentShellProps) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
   const [activeTab, setActiveTab] = useState<PublicTabKey>(initialTab);
+  const tablistRef = useRef<HTMLDivElement | null>(null);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useEffect(() => {
-    const paramTab = searchParams.get('tab');
-    if (paramTab !== null) {
-      setActiveTab(parseTabParam(paramTab));
+    const handlePopState = () => {
+      const params = new URLSearchParams(window.location.search);
+      setActiveTab(parseTabParam(params.get('tab')));
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, []);
+
+  const handleSelectTab = useCallback((nextTab: PublicTabKey, index: number) => {
+    setActiveTab(nextTab);
+
+    // Horizontal-only tablist scrolling so vertical window scroll is never touched
+    const tablist = tablistRef.current;
+    const tabEl = tabRefs.current[index];
+    if (tablist && tabEl) {
+      const tabLeft = tabEl.offsetLeft;
+      const tabRight = tabLeft + tabEl.offsetWidth;
+      if (tabLeft < tablist.scrollLeft) {
+        tablist.scrollTo({ left: tabLeft, behavior: 'smooth' });
+      } else if (tabRight > tablist.scrollLeft + tablist.clientWidth) {
+        tablist.scrollTo({ left: tabRight - tablist.clientWidth, behavior: 'smooth' });
+      }
     }
-  }, [searchParams]);
 
-  const handleSelectTab = useCallback(
-    (nextTab: PublicTabKey, index: number) => {
-      setActiveTab(nextTab);
-      tabRefs.current[index]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-
-      const nextParams = new URLSearchParams(searchParams.toString());
-      nextParams.set('tab', nextTab);
-      router.replace(`?${nextParams.toString()}`, { scroll: false });
-    },
-    [router, searchParams],
-  );
+    if (typeof window !== 'undefined') {
+      const nextUrl = buildTabUrl(
+        window.location.pathname,
+        window.location.search,
+        nextTab,
+        window.location.hash,
+      );
+      const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (currentUrl !== nextUrl) {
+        window.history.replaceState(null, '', nextUrl);
+      }
+    }
+  }, []);
 
   const handleOpenFullRules = useCallback(() => {
     const rulesTabIndex = PUBLIC_TABS.findIndex((tab) => tab.key === 'rules');
@@ -75,7 +96,7 @@ export function PublicTournamentShell({ initialTab }: PublicTournamentShellProps
 
     if (targetIndex !== null) {
       event.preventDefault();
-      tabRefs.current[targetIndex]?.focus();
+      tabRefs.current[targetIndex]?.focus({ preventScroll: true });
     }
   }, []);
 
@@ -89,6 +110,7 @@ export function PublicTournamentShell({ initialTab }: PublicTournamentShellProps
       >
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div
+            ref={tablistRef}
             role="tablist"
             aria-label={copy.tabs.navLabel}
             className="flex gap-6 overflow-x-auto"
@@ -129,23 +151,20 @@ export function PublicTournamentShell({ initialTab }: PublicTournamentShellProps
         </div>
       </nav>
 
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={activeTab}
-            role="tabpanel"
-            aria-labelledby={`public-tab-${activeTab}`}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.18, ease: 'easeOut' }}
-          >
-            {activeTab === 'rundown' ? <RundownView /> : null}
-            {activeTab === 'pools' ? <PoolsView /> : null}
-            {activeTab === 'bracket' ? <BracketView /> : null}
-            {activeTab === 'rules' ? <RulesView /> : null}
-          </motion.div>
-        </AnimatePresence>
+      <main className="mx-auto min-h-[60vh] max-w-6xl px-4 py-6 sm:px-6">
+        <motion.div
+          key={activeTab}
+          role="tabpanel"
+          aria-labelledby={`public-tab-${activeTab}`}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.14, ease: 'easeOut' }}
+        >
+          {activeTab === 'rundown' ? <RundownView /> : null}
+          {activeTab === 'pools' ? <PoolsView /> : null}
+          {activeTab === 'bracket' ? <BracketView /> : null}
+          {activeTab === 'rules' ? <RulesView /> : null}
+        </motion.div>
       </main>
     </div>
   );

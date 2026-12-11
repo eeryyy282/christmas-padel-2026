@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { Suspense } from 'react';
 import { PublicTournamentShell } from '@/components/public/public-tournament-shell';
 import { TournamentProvider } from '@/components/public/tournament-provider';
 import { id as copy } from '@/i18n/id';
@@ -52,9 +51,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
 
   return (
     <TournamentProvider initialSnapshot={result.snapshot}>
-      <Suspense fallback={null}>
-        <PublicTournamentShell initialTab={initialTab} />
-      </Suspense>
+      <PublicTournamentShell initialTab={initialTab} />
     </TournamentProvider>
   );
 }

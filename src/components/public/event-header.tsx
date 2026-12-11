@@ -16,11 +16,11 @@ import {
   Zap,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { PadelCourtHeroArt, PadelRacketEmblem } from '@/components/ui/padel-illustrations';
 import { id as copy } from '@/i18n/id';
 import {
+  buildTabUrl,
   compareRundownItemsChronologically,
   formatIndonesianDate,
   formatTimeWib,
@@ -55,8 +55,6 @@ export interface EventHeaderProps {
 }
 
 export function EventHeader({ onOpenFullRules }: EventHeaderProps) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
   const { snapshot, effectiveRundownItems, connectionStatus, rulesConfig, activeRundown } =
     useTournament();
   const { tournament, matches } = snapshot;
@@ -103,13 +101,19 @@ export function EventHeader({ onOpenFullRules }: EventHeaderProps) {
       onOpenFullRules();
       return;
     }
-    const nextParams = new URLSearchParams(searchParams.toString());
-    nextParams.set('tab', 'rules');
-    router.replace(`?${nextParams.toString()}`, { scroll: false });
+    if (typeof window !== 'undefined') {
+      const nextUrl = buildTabUrl(
+        window.location.pathname,
+        window.location.search,
+        'rules',
+        window.location.hash,
+      );
+      window.history.replaceState(null, '', nextUrl);
+    }
   };
 
   return (
-    <header className="court-header-pattern relative overflow-hidden border-b border-pine-border text-white">
+    <header className="court-header-pattern relative overflow-hidden border-b border-pine-border text-white [overflow-anchor:none]">
       <div className="relative mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-6">
         {/* Mobile (< lg) Subtle Right-Anchored Court Illustration Overlay with Soft Left-to-Right Mask */}
         <div

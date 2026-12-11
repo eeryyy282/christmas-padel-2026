@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MatchRow, PoolRow, RundownItemRow, TeamRow } from '@/lib/supabase/types';
 import { computeAllPoolStandings, resolveBracketState } from '@/lib/tournament-engine';
 import {
+  buildTabUrl,
   buildTeamSlotBadge,
   buildTeamsByIdMap,
   classifyRundownPhase,
@@ -297,5 +298,14 @@ describe('public view helpers', () => {
     const bySlot = filterPoolsByTeamSearch(standings, buildTeamsByIdMap(teams), 'd5');
     expect(bySlot.totalMatchedTeams).toBe(1);
     expect(bySlot.matchedTeamIds.has('t-d5')).toBe(true);
+  });
+
+  it('builds client tab URLs preserving unrelated query params and hash cleanly', () => {
+    expect(buildTabUrl('/', '', 'pools')).toBe('/?tab=pools');
+    expect(buildTabUrl('/', '?tab=rundown&search=tim', 'bracket')).toBe('/?tab=bracket&search=tim');
+    expect(buildTabUrl('/admin', '?tab=rundown&pool=A', 'knockout', '#top')).toBe(
+      '/admin?tab=knockout&pool=A#top',
+    );
+    expect(buildTabUrl('', 'foo=1&bar=2', 'rules')).toBe('/?foo=1&bar=2&tab=rules');
   });
 });
