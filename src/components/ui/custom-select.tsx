@@ -11,7 +11,9 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { id as copy } from '@/i18n/id';
+import { useFloatingPopover } from './use-floating-popover';
 
 export interface CustomSelectOption<T extends string = string> {
   value: T;
@@ -91,7 +93,6 @@ export function CustomSelect<T extends string = string>({
   disabled = false,
   align = 'left',
 }: CustomSelectProps<T>) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const listboxRef = useRef<HTMLDivElement | null>(null);
   const listboxId = useId();
@@ -108,6 +109,20 @@ export function CustomSelect<T extends string = string>({
     selectedIndex >= 0 ? selectedIndex : 0,
   );
 
+  const estimatedHeight = Math.min(Math.max(options.length, 1) * 42 + 12, 256);
+
+  const { portalTarget, position } = useFloatingPopover({
+    isOpen,
+    onClose: () => setIsOpen(false),
+    triggerRef,
+    menuRef: listboxRef,
+    preferredWidth: 'trigger',
+    minWidth: 180,
+    estimatedHeight,
+    align,
+    restoreFocusOnEscape: true,
+  });
+
   useEffect(() => {
     if (selectedIndex >= 0) {
       setActiveIndex(selectedIndex);
@@ -119,41 +134,18 @@ export function CustomSelect<T extends string = string>({
       return;
     }
 
-    const activeEl = listboxRef.current?.querySelector<HTMLElement>(
-      `[data-option-index="${activeIndex}"]`,
-    );
-    activeEl?.scrollIntoView({ block: 'nearest' });
-  }, [activeIndex, isOpen]);
-
-  useEffect(() => {
-    if (!isOpen) {
-      return;
+    const listbox = listboxRef.current;
+    const activeEl = listbox?.querySelector<HTMLElement>(`[data-option-index="${activeIndex}"]`);
+    if (listbox && activeEl) {
+      const itemTop = activeEl.offsetTop;
+      const itemBottom = itemTop + activeEl.offsetHeight;
+      if (itemTop < listbox.scrollTop) {
+        listbox.scrollTop = itemTop;
+      } else if (itemBottom > listbox.scrollTop + listbox.clientHeight) {
+        listbox.scrollTop = itemBottom - listbox.clientHeight;
+      }
     }
-
-    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-
-    const handleGlobalKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        setIsOpen(false);
-        triggerRef.current?.focus();
-      }
-    };
-
-    document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('touchstart', handlePointerDown);
-    document.addEventListener('keydown', handleGlobalKeyDown);
-
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('touchstart', handlePointerDown);
-      document.removeEventListener('keydown', handleGlobalKeyDown);
-    };
-  }, [isOpen]);
+  }, [activeIndex, isOpen]);
 
   const handleSelectOption = (option: CustomSelectOption<T>) => {
     if (option.disabled) {
@@ -213,7 +205,7 @@ export function CustomSelect<T extends string = string>({
       : undefined;
 
   return (
-    <div ref={containerRef} className="relative">
+    <div className="relative">
       {name ? <input type="hidden" name={name} value={value} /> : null}
 
       <button
@@ -265,93 +257,114 @@ export function CustomSelect<T extends string = string>({
         />
       </button>
 
-      <AnimatePresence>
-        {isOpen ? (
-          <motion.div
-            ref={listboxRef}
-            id={listboxId}
-            role="listbox"
-            aria-labelledby={id}
-            initial={{ opacity: 0, y: -4, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -4, scale: 0.98 }}
-            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-            className={`absolute top-[calc(100%+6px)] z-50 max-h-64 min-w-full overflow-y-auto rounded-md border border-border bg-surface-elevated p-1.5 shadow-lg ${
-              align === 'right' ? 'right-0' : 'left-0'
-            }`}
-          >
-            {options.map((option, idx) => {
-              const isSelected = option.value === value;
-              const isHighlighted = idx === activeIndex;
-
-              return (
-                <div
-                  key={option.value}
-                  id={`${listboxId}-opt-${idx}`}
-                  role="option"
-                  tabIndex={-1}
-                  data-option-index={idx}
-                  aria-selected={isSelected}
-                  aria-disabled={option.disabled || undefined}
-                  onMouseEnter={() => {
-                    if (!option.disabled) {
-                      setActiveIndex(idx);
-                    }
+      {portalTarget && position
+        ? createPortal(
+            <AnimatePresence>
+              {isOpen ? (
+                <motion.div
+                  ref={listboxRef}
+                  id={listboxId}
+                  role="listbox"
+                  aria-labelledby={id}
+                  data-floating-portal="true"
+                  initial={{
+                    opacity: 0,
+                    y: position.placement === 'top' ? 4 : -4,
+                    scale: 0.98,
                   }}
-                  onClick={() => handleSelectOption(option)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      event.preventDefault();
-                      handleSelectOption(option);
-                    }
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{
+                    opacity: 0,
+                    y: position.placement === 'top' ? 4 : -4,
+                    scale: 0.98,
                   }}
-                  className={`flex min-h-[38px] cursor-pointer items-center justify-between gap-2.5 rounded px-2.5 py-2 text-sm transition-colors duration-100 ${
-                    option.disabled
-                      ? 'cursor-not-allowed opacity-45'
-                      : isSelected
-                        ? 'bg-court-navy font-semibold text-white'
-                        : isHighlighted
-                          ? 'bg-surface-muted/80 text-ink'
-                          : 'text-ink hover:bg-surface-subtle'
-                  }`}
+                  transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                  style={{
+                    position: 'fixed',
+                    left: position.left,
+                    width: position.width,
+                    maxHeight: Math.min(256, position.maxHeight),
+                    ...(position.placement === 'top'
+                      ? { bottom: position.anchorBottom }
+                      : { top: position.top }),
+                  }}
+                  className="z-[70] overflow-y-auto rounded-md border border-border bg-surface-elevated p-1.5 shadow-lg"
                 >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    {option.icon ? (
-                      <span
-                        className={`shrink-0 ${isSelected ? 'text-optic-lime' : 'text-ink-muted'}`}
+                  {options.map((option, idx) => {
+                    const isSelected = option.value === value;
+                    const isHighlighted = idx === activeIndex;
+
+                    return (
+                      <div
+                        key={option.value}
+                        id={`${listboxId}-opt-${idx}`}
+                        role="option"
+                        tabIndex={-1}
+                        data-option-index={idx}
+                        aria-selected={isSelected}
+                        aria-disabled={option.disabled || undefined}
+                        onMouseEnter={() => {
+                          if (!option.disabled) {
+                            setActiveIndex(idx);
+                          }
+                        }}
+                        onClick={() => handleSelectOption(option)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            handleSelectOption(option);
+                          }
+                        }}
+                        className={`flex min-h-[38px] cursor-pointer items-center justify-between gap-2.5 rounded px-2.5 py-2 text-sm transition-colors duration-100 ${
+                          option.disabled
+                            ? 'cursor-not-allowed opacity-45'
+                            : isSelected
+                              ? 'bg-court-navy font-semibold text-white'
+                              : isHighlighted
+                                ? 'bg-surface-muted/80 text-ink'
+                                : 'text-ink hover:bg-surface-subtle'
+                        }`}
                       >
-                        {option.icon}
-                      </span>
-                    ) : option.dotClassName ? (
-                      <span
-                        aria-hidden="true"
-                        className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${option.dotClassName}`}
-                      />
-                    ) : null}
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          {option.icon ? (
+                            <span
+                              className={`shrink-0 ${isSelected ? 'text-optic-lime' : 'text-ink-muted'}`}
+                            >
+                              {option.icon}
+                            </span>
+                          ) : option.dotClassName ? (
+                            <span
+                              aria-hidden="true"
+                              className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${option.dotClassName}`}
+                            />
+                          ) : null}
 
-                    <div className="min-w-0">
-                      <div className="truncate leading-snug">{option.label}</div>
-                      {option.description ? (
-                        <div
-                          className={`truncate text-[11px] ${
-                            isSelected ? 'text-slate-300' : 'text-ink-muted'
-                          }`}
-                        >
-                          {option.description}
+                          <div className="min-w-0">
+                            <div className="truncate leading-snug">{option.label}</div>
+                            {option.description ? (
+                              <div
+                                className={`truncate text-[11px] ${
+                                  isSelected ? 'text-slate-300' : 'text-ink-muted'
+                                }`}
+                              >
+                                {option.description}
+                              </div>
+                            ) : null}
+                          </div>
                         </div>
-                      ) : null}
-                    </div>
-                  </div>
 
-                  {isSelected ? (
-                    <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-optic-lime" />
-                  ) : null}
-                </div>
-              );
-            })}
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+                        {isSelected ? (
+                          <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-optic-lime" />
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </motion.div>
+              ) : null}
+            </AnimatePresence>,
+            portalTarget,
+          )
+        : null}
     </div>
   );
 }

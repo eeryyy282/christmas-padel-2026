@@ -3,7 +3,9 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronDown, Info, MapPin, Search, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { PadelRacketEmblem } from '@/components/ui/padel-illustrations';
+import { useFloatingPopover } from '@/components/ui/use-floating-popover';
 import { id as copy } from '@/i18n/id';
 import {
   buildTeamSlotBadge,
@@ -38,36 +40,20 @@ const MATCH_STATUS_META: Record<MatchStatus, { label: string; className: string 
 };
 
 function ColumnLegendPopover() {
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
   const [isOpen, setIsOpen] = useState(false);
 
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsOpen(false);
-      }
-    };
-
-    document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('touchstart', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('touchstart', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen]);
+  const { portalTarget, position } = useFloatingPopover({
+    isOpen,
+    onClose: () => setIsOpen(false),
+    triggerRef,
+    menuRef: popoverRef,
+    preferredWidth: 320,
+    estimatedHeight: 300,
+    align: 'right',
+    restoreFocusOnEscape: true,
+  });
 
   const items = [
     { abbr: copy.pools.columns.played, desc: copy.pools.columnDescriptions.played },
@@ -77,8 +63,9 @@ function ColumnLegendPopover() {
   ];
 
   return (
-    <div ref={containerRef} className="relative">
+    <div className="relative">
       <button
+        ref={triggerRef}
         type="button"
         aria-haspopup="dialog"
         aria-expanded={isOpen}
@@ -96,43 +83,69 @@ function ColumnLegendPopover() {
         <span>{copy.pools.infoButtonLabel}</span>
       </button>
 
-      <AnimatePresence>
-        {isOpen ? (
-          <motion.div
-            role="dialog"
-            aria-label={copy.pools.infoPopoverTitle}
-            initial={{ opacity: 0, y: -4, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -4, scale: 0.98 }}
-            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute right-0 top-[calc(100%+6px)] z-30 w-[min(20rem,calc(100vw-2rem))] rounded-md border border-border bg-surface-elevated p-3.5 shadow-lg"
-          >
-            <div className="mb-2.5 border-b border-border-subtle pb-1.5 text-xs font-bold text-ink">
-              {copy.pools.infoPopoverTitle}
-            </div>
-            <dl className="space-y-2 text-xs">
-              {items.map((item) => (
-                <div key={item.abbr} className="flex items-center gap-2.5">
-                  <dt className="font-scoreboard inline-flex h-6 min-w-[2rem] shrink-0 items-center justify-center rounded bg-pine px-1.5 text-[11px] font-bold leading-none text-champagne">
-                    {item.abbr}
-                  </dt>
-                  <dd className="leading-snug text-ink-muted">{item.desc}</dd>
-                </div>
-              ))}
-            </dl>
+      {portalTarget && position
+        ? createPortal(
+            <AnimatePresence>
+              {isOpen ? (
+                <motion.div
+                  ref={popoverRef}
+                  role="dialog"
+                  aria-label={copy.pools.infoPopoverTitle}
+                  data-floating-portal="true"
+                  initial={{
+                    opacity: 0,
+                    y: position.placement === 'top' ? 4 : -4,
+                    scale: 0.98,
+                  }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{
+                    opacity: 0,
+                    y: position.placement === 'top' ? 4 : -4,
+                    scale: 0.98,
+                  }}
+                  transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                  style={{
+                    position: 'fixed',
+                    left: position.left,
+                    width: position.width,
+                    maxHeight: position.maxHeight,
+                    ...(position.placement === 'top'
+                      ? { bottom: position.anchorBottom }
+                      : { top: position.top }),
+                  }}
+                  className="z-[70] overflow-y-auto rounded-md border border-border bg-surface-elevated p-3.5 shadow-lg"
+                >
+                  <div className="mb-2.5 border-b border-border-subtle pb-1.5 text-xs font-bold text-ink">
+                    {copy.pools.infoPopoverTitle}
+                  </div>
+                  <dl className="space-y-2 text-xs">
+                    {items.map((item) => (
+                      <div key={item.abbr} className="flex items-center gap-2.5">
+                        <dt className="font-scoreboard inline-flex h-6 min-w-[2rem] shrink-0 items-center justify-center rounded bg-pine px-1.5 text-[11px] font-bold leading-none text-champagne">
+                          {item.abbr}
+                        </dt>
+                        <dd className="leading-snug text-ink-muted">{item.desc}</dd>
+                      </div>
+                    ))}
+                  </dl>
 
-            <div className="mt-3 rounded border border-pine-border bg-pine p-2.5 text-white">
-              <div className="text-[11px] font-bold text-champagne">{copy.pools.formulaTitle}</div>
-              <div className="font-scoreboard mt-1 text-[11px] font-semibold text-white">
-                {copy.pools.formulaExpression}
-              </div>
-              <p className="mt-1.5 border-t border-white/10 pt-1.5 text-[11px] leading-snug text-stone-200">
-                {copy.pools.tieBreakerOrderLabel}
-              </p>
-            </div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+                  <div className="mt-3 rounded border border-pine-border bg-pine p-2.5 text-white">
+                    <div className="text-[11px] font-bold text-champagne">
+                      {copy.pools.formulaTitle}
+                    </div>
+                    <div className="font-scoreboard mt-1 text-[11px] font-semibold text-white">
+                      {copy.pools.formulaExpression}
+                    </div>
+                    <p className="mt-1.5 border-t border-white/10 pt-1.5 text-[11px] leading-snug text-stone-200">
+                      {copy.pools.tieBreakerOrderLabel}
+                    </p>
+                  </div>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>,
+            portalTarget,
+          )
+        : null}
     </div>
   );
 }

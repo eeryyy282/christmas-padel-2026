@@ -86,9 +86,9 @@ export function PoolCard({
   return (
     <section
       aria-labelledby={headingId}
-      className="overflow-hidden rounded-md border border-border bg-surface-elevated"
+      className="rounded-md border border-border bg-surface-elevated"
     >
-      <header className="space-y-3 bg-court-navy px-4 py-3.5 text-white">
+      <header className="space-y-3 rounded-t-[calc(var(--radius-md)-1px)] bg-court-navy px-4 py-3.5 text-white">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h3 id={headingId} className="font-heading text-base font-bold text-white">

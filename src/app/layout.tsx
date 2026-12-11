@@ -3,6 +3,7 @@ import { DM_Sans, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { MotionProvider } from '@/components/ui/motion-provider';
 import { id } from '@/i18n/id';
+import { resolveSiteUrl } from '@/lib/site-url';
 import './globals.css';
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -27,17 +28,19 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(resolveSiteUrl()),
   title: {
     default: id.meta.title,
     template: id.meta.titleTemplate,
   },
   description: id.meta.description,
   openGraph: {
+    type: 'website',
+    locale: id.meta.locale,
+    url: '/',
+    siteName: id.meta.siteName,
     title: id.meta.ogTitle,
     description: id.meta.ogDescription,
-    siteName: id.meta.siteName,
-    locale: id.meta.locale,
-    type: 'website',
   },
   twitter: {
     card: 'summary_large_image',

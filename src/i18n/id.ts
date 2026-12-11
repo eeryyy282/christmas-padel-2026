@@ -1,14 +1,26 @@
 export const id = {
   meta: {
     siteName: 'Padel Tournament Hub',
-    title: 'Christmas Mini Tournament Padel Beginner 2026 — Pusat Skor Resmi',
+    title: 'Christmas Mini Tournament Padel Beginner 2026',
     titleTemplate: '%s | Padel Tournament Hub',
     description:
-      'Portal informasi resmi Christmas Mini Tournament Padel Beginner 2026 (Ladies Beginner / Women) — Lokasi: Padel Reserve. Jadwal pertandingan, klasemen 4 pool, bagan 8 Besar, dan peraturan resmi.',
-    ogTitle: 'Christmas Mini Tournament Padel Beginner 2026 — Pusat Skor Resmi',
+      'Jadwal pertandingan, klasemen 4 pool live, bagan knockout 8 besar, dan peraturan resmi Ladies Beginner (Women) di Padel Reserve. Sabtu, 12 Desember 2026 (12.00 - 18.00 WIB).',
+    ogTitle: 'Christmas Mini Tournament Padel Beginner 2026',
     ogDescription:
-      'Pantau jadwal sesi, klasemen Pool A–D, bagan knockout 8 Besar, dan peraturan resmi Ladies Beginner secara langsung. Lokasi: Padel Reserve.',
+      'Jadwal pertandingan, klasemen 4 pool live, bagan knockout 8 besar, dan peraturan resmi Ladies Beginner (Women) di Padel Reserve. Sabtu, 12 Desember 2026 (12.00 - 18.00 WIB).',
+    ogImageAlt: 'Christmas Mini Tournament Padel Beginner 2026 - Pusat Skor Resmi',
     locale: 'id_ID',
+    ogCard: {
+      categoryBadge: 'LADIES BEGINNER (WOMEN)',
+      eyebrow: 'PUSAT SKOR RESMI',
+      titleLine1: 'Christmas Mini Tournament',
+      titleLine2: 'Padel Beginner 2026',
+      dateLabel: 'Sabtu, 12 Desember 2026',
+      timeLabel: '12.00 - 18.00 WIB',
+      venueLabel: 'Lokasi: Padel Reserve',
+      formatLabel: '4 Pool · Knockout 8 Besar',
+      credit: 'Padel Tournament Hub',
+    },
   },
 
   common: {

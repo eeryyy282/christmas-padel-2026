@@ -161,8 +161,8 @@ export function KnockoutMatchCard({
   };
 
   return (
-    <article className="overflow-hidden rounded-md border border-border bg-surface-elevated">
-      <header className="flex flex-wrap items-center justify-between gap-2 bg-court-navy px-3 py-2.5 text-white">
+    <article className="rounded-md border border-border bg-surface-elevated">
+      <header className="flex flex-wrap items-center justify-between gap-2 rounded-t-[calc(var(--radius-md)-1px)] bg-court-navy px-3 py-2.5 text-white">
         <h4 className="min-w-0 font-heading text-sm font-bold text-white">{match.label}</h4>
         <div className="flex shrink-0 flex-wrap items-center gap-1.5">
           {match.is_manual_override ? (

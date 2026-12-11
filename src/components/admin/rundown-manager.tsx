@@ -698,9 +698,13 @@ export function RundownManager({ tournamentId, eventDate, initialItems }: Rundow
       <dialog
         ref={sessionDialogRef}
         aria-labelledby={`${baseId}-session-modal-title`}
-        className="m-auto max-h-[90dvh] w-[calc(100vw-1.5rem)] max-w-lg overflow-hidden rounded-lg border border-border bg-surface-elevated p-0 text-ink shadow-xl"
+        className="m-auto max-h-[90dvh] w-[calc(100vw-1.5rem)] max-w-lg overflow-visible bg-transparent p-0 text-ink"
       >
-        <form onSubmit={handleSaveSession} noValidate className="flex max-h-[90dvh] flex-col">
+        <form
+          onSubmit={handleSaveSession}
+          noValidate
+          className="flex max-h-[90dvh] flex-col overflow-hidden rounded-lg border border-border bg-surface-elevated shadow-xl"
+        >
           {/* Pinned Dark Navy Header */}
           <div className="flex shrink-0 items-center justify-between gap-3 border-t-4 border-t-optic-lime bg-court-navy px-5 py-3.5 text-white">
             <h1 id={`${baseId}-session-modal-title`} className="text-base font-bold text-white">
@@ -717,7 +721,10 @@ export function RundownManager({ tournamentId, eventDate, initialItems }: Rundow
           </div>
 
           {/* Independently Scrollable Form Body */}
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
+          <div
+            data-dialog-scroll-body="true"
+            className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4"
+          >
             {modalError ? (
               <div
                 role="alert"
@@ -986,9 +993,9 @@ export function RundownManager({ tournamentId, eventDate, initialItems }: Rundow
       <dialog
         ref={deleteDialogRef}
         aria-labelledby={`${baseId}-delete-modal-title`}
-        className="m-auto max-h-[90dvh] w-[calc(100vw-1.5rem)] max-w-md overflow-hidden rounded-lg border border-border bg-surface-elevated p-0 text-ink shadow-xl"
+        className="m-auto max-h-[90dvh] w-[calc(100vw-1.5rem)] max-w-md overflow-visible bg-transparent p-0 text-ink"
       >
-        <div className="flex max-h-[90dvh] flex-col">
+        <div className="flex max-h-[90dvh] flex-col overflow-hidden rounded-lg border border-border bg-surface-elevated shadow-xl">
           <div className="flex shrink-0 items-center justify-between gap-3 border-t-4 border-t-danger bg-court-navy px-5 py-3.5 text-white">
             <h1 id={`${baseId}-delete-modal-title`} className="text-base font-bold text-white">
               {copy.admin.rundown.deleteConfirmTitle}

@@ -31,8 +31,8 @@ const TONE_BORDER_CLASS: Record<AdminDialogTone, string> = {
   warning: 'border-t-optic-lime',
 };
 
-function isPointOutsideDialog(dialog: HTMLDialogElement, clientX: number, clientY: number) {
-  const rect = dialog.getBoundingClientRect();
+function isPointOutsideElement(element: HTMLElement, clientX: number, clientY: number) {
+  const rect = element.getBoundingClientRect();
   return clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom;
 }
 
@@ -48,6 +48,7 @@ export function AdminDialog({
   busy = false,
 }: AdminDialogProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const shellRef = useRef<HTMLDivElement | null>(null);
   const backdropPointerDownRef = useRef(false);
   const titleId = useId();
 
@@ -67,17 +68,19 @@ export function AdminDialog({
   }, [open]);
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDialogElement>) => {
+    const boundsTarget = shellRef.current ?? event.currentTarget;
     backdropPointerDownRef.current =
       event.target === event.currentTarget &&
-      isPointOutsideDialog(event.currentTarget, event.clientX, event.clientY);
+      isPointOutsideElement(boundsTarget, event.clientX, event.clientY);
   };
 
   const handlePointerUp = (event: ReactPointerEvent<HTMLDialogElement>) => {
+    const boundsTarget = shellRef.current ?? event.currentTarget;
     const shouldDismiss =
       !busy &&
       backdropPointerDownRef.current &&
       event.target === event.currentTarget &&
-      isPointOutsideDialog(event.currentTarget, event.clientX, event.clientY);
+      isPointOutsideElement(boundsTarget, event.clientX, event.clientY);
     backdropPointerDownRef.current = false;
     if (shouldDismiss) {
       onClose();
@@ -105,7 +108,10 @@ export function AdminDialog({
         </button>
       </div>
 
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
+      <div
+        data-dialog-scroll-body="true"
+        className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4"
+      >
         {children}
       </div>
 
@@ -132,16 +138,25 @@ export function AdminDialog({
       }}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
-      className={`m-auto max-h-[90dvh] w-[calc(100vw-1.5rem)] ${sizeClass} overflow-hidden rounded-lg border border-border bg-surface-elevated p-0 text-ink shadow-xl`}
+      className={`m-auto max-h-[90dvh] w-[calc(100vw-1.5rem)] ${sizeClass} overflow-visible bg-transparent p-0 text-ink`}
     >
       {open ? (
-        onSubmit ? (
-          <form onSubmit={onSubmit} noValidate className="flex max-h-[90dvh] flex-col">
-            {inner}
-          </form>
-        ) : (
-          <div className="flex max-h-[90dvh] flex-col">{inner}</div>
-        )
+        <div
+          ref={shellRef}
+          className="flex max-h-[90dvh] flex-col overflow-hidden rounded-lg border border-border bg-surface-elevated shadow-xl"
+        >
+          {onSubmit ? (
+            <form
+              onSubmit={onSubmit}
+              noValidate
+              className="flex min-h-0 max-h-[90dvh] flex-1 flex-col"
+            >
+              {inner}
+            </form>
+          ) : (
+            inner
+          )}
+        </div>
       ) : null}
     </dialog>
   );

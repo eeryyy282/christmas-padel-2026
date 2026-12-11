@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Calendar, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { id as copy } from '@/i18n/id';
 import {
   buildCalendarMonthGrid,
@@ -11,6 +12,7 @@ import {
   shiftCalendarMonth,
 } from '@/lib/date-time-helpers';
 import { formatIndonesianDate } from '@/lib/public-helpers';
+import { useFloatingPopover } from './use-floating-popover';
 
 export interface DatePickerProps {
   id: string;
@@ -29,7 +31,8 @@ export function DatePicker({
   ariaInvalid = false,
   ariaDescribedBy,
 }: DatePickerProps) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
   const [isOpen, setIsOpen] = useState(false);
 
   const parsedSelected = useMemo(() => parseIsoDateParts(value), [value]);
@@ -49,34 +52,16 @@ export function DatePicker({
     }
   }, [parsedSelected]);
 
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        setIsOpen(false);
-      }
-    };
-
-    document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('touchstart', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('touchstart', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen]);
+  const { portalTarget, position } = useFloatingPopover({
+    isOpen,
+    onClose: () => setIsOpen(false),
+    triggerRef,
+    menuRef: popoverRef,
+    preferredWidth: 320,
+    estimatedHeight: 336,
+    align: 'left',
+    restoreFocusOnEscape: true,
+  });
 
   const calendarCells = useMemo(
     () => buildCalendarMonthGrid(viewMonth.year, viewMonth.monthIndex),
@@ -103,10 +88,11 @@ export function DatePicker({
   };
 
   return (
-    <div ref={containerRef} className="relative">
+    <div className="relative">
       <input type="hidden" name={name} value={value} />
 
       <button
+        ref={triggerRef}
         id={id}
         type="button"
         aria-haspopup="dialog"
@@ -132,107 +118,132 @@ export function DatePicker({
         />
       </button>
 
-      <AnimatePresence>
-        {isOpen ? (
-          <motion.div
-            role="dialog"
-            aria-label={copy.pickers.selectDate}
-            initial={{ opacity: 0, y: -4, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -4, scale: 0.98 }}
-            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute left-0 top-[calc(100%+6px)] z-50 w-[min(18rem,calc(100vw-2rem))] rounded-md border border-border bg-surface-elevated p-3 shadow-lg sm:w-80"
-          >
-            {/* Month Header */}
-            <div className="mb-2.5 flex items-center justify-between rounded bg-court-navy px-2 py-1.5 text-white">
-              <button
-                type="button"
-                aria-label={copy.pickers.prevMonth}
-                onClick={() =>
-                  setViewMonth((prev) => shiftCalendarMonth(prev.year, prev.monthIndex, -1))
-                }
-                className="inline-flex h-7 w-7 items-center justify-center rounded text-slate-200 transition-colors hover:bg-court-navy-elevated hover:text-optic-lime focus-visible:outline-2 focus-visible:outline-optic-lime"
-              >
-                <ChevronLeft aria-hidden="true" className="h-4 w-4" />
-              </button>
+      {portalTarget && position
+        ? createPortal(
+            <AnimatePresence>
+              {isOpen ? (
+                <motion.div
+                  ref={popoverRef}
+                  role="dialog"
+                  aria-label={copy.pickers.selectDate}
+                  data-floating-portal="true"
+                  initial={{
+                    opacity: 0,
+                    y: position.placement === 'top' ? 4 : -4,
+                    scale: 0.98,
+                  }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{
+                    opacity: 0,
+                    y: position.placement === 'top' ? 4 : -4,
+                    scale: 0.98,
+                  }}
+                  transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                  style={{
+                    position: 'fixed',
+                    left: position.left,
+                    width: position.width,
+                    maxHeight: position.maxHeight,
+                    ...(position.placement === 'top'
+                      ? { bottom: position.anchorBottom }
+                      : { top: position.top }),
+                  }}
+                  className="z-[70] overflow-y-auto rounded-md border border-border bg-surface-elevated p-3 shadow-lg"
+                >
+                  {/* Month Header */}
+                  <div className="mb-2.5 flex items-center justify-between rounded bg-court-navy px-2 py-1.5 text-white">
+                    <button
+                      type="button"
+                      aria-label={copy.pickers.prevMonth}
+                      onClick={() =>
+                        setViewMonth((prev) => shiftCalendarMonth(prev.year, prev.monthIndex, -1))
+                      }
+                      className="inline-flex h-7 w-7 items-center justify-center rounded text-slate-200 transition-colors hover:bg-court-navy-elevated hover:text-optic-lime focus-visible:outline-2 focus-visible:outline-optic-lime"
+                    >
+                      <ChevronLeft aria-hidden="true" className="h-4 w-4" />
+                    </button>
 
-              <span className="font-heading text-xs font-bold tracking-wide text-white">
-                {monthLabel}{' '}
-                <span className="font-scoreboard-inline font-bold">{viewMonth.year}</span>
-              </span>
+                    <span className="font-heading text-xs font-bold tracking-wide text-white">
+                      {monthLabel}{' '}
+                      <span className="font-scoreboard-inline font-bold">{viewMonth.year}</span>
+                    </span>
 
-              <button
-                type="button"
-                aria-label={copy.pickers.nextMonth}
-                onClick={() =>
-                  setViewMonth((prev) => shiftCalendarMonth(prev.year, prev.monthIndex, 1))
-                }
-                className="inline-flex h-7 w-7 items-center justify-center rounded text-slate-200 transition-colors hover:bg-court-navy-elevated hover:text-optic-lime focus-visible:outline-2 focus-visible:outline-optic-lime"
-              >
-                <ChevronRight aria-hidden="true" className="h-4 w-4" />
-              </button>
-            </div>
+                    <button
+                      type="button"
+                      aria-label={copy.pickers.nextMonth}
+                      onClick={() =>
+                        setViewMonth((prev) => shiftCalendarMonth(prev.year, prev.monthIndex, 1))
+                      }
+                      className="inline-flex h-7 w-7 items-center justify-center rounded text-slate-200 transition-colors hover:bg-court-navy-elevated hover:text-optic-lime focus-visible:outline-2 focus-visible:outline-optic-lime"
+                    >
+                      <ChevronRight aria-hidden="true" className="h-4 w-4" />
+                    </button>
+                  </div>
 
-            {/* Monday-First Weekday Headers */}
-            <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-ink-muted">
-              {copy.pickers.weekdaysShort.map((dayName) => (
-                <span key={dayName} className="py-1">
-                  {dayName}
-                </span>
-              ))}
-            </div>
+                  {/* Monday-First Weekday Headers */}
+                  <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-ink-muted">
+                    {copy.pickers.weekdaysShort.map((dayName) => (
+                      <span key={dayName} className="py-1">
+                        {dayName}
+                      </span>
+                    ))}
+                  </div>
 
-            {/* 42-cell Calendar Grid */}
-            <div className="grid grid-cols-7 gap-1">
-              {calendarCells.map((cell) => {
-                const isSelected = cell.isoDate === value;
-                const isToday = cell.isoDate === todayIso;
+                  {/* 42-cell Calendar Grid */}
+                  <div className="grid grid-cols-7 gap-1">
+                    {calendarCells.map((cell) => {
+                      const isSelected = cell.isoDate === value;
+                      const isToday = cell.isoDate === todayIso;
 
-                let cellStyle = 'text-ink hover:bg-surface-muted/80';
-                if (isSelected) {
-                  cellStyle =
-                    'bg-court-navy font-bold text-white ring-2 ring-inset ring-optic-lime';
-                } else if (isToday) {
-                  cellStyle =
-                    'border border-court-navy/40 bg-surface-subtle font-bold text-court-navy hover:bg-surface-muted';
-                } else if (!cell.isCurrentMonth) {
-                  cellStyle = 'text-ink-muted/50 hover:bg-surface-subtle hover:text-ink-muted';
-                }
+                      let cellStyle = 'text-ink hover:bg-surface-muted/80';
+                      if (isSelected) {
+                        cellStyle =
+                          'bg-court-navy font-bold text-white ring-2 ring-inset ring-optic-lime';
+                      } else if (isToday) {
+                        cellStyle =
+                          'border border-court-navy/40 bg-surface-subtle font-bold text-court-navy hover:bg-surface-muted';
+                      } else if (!cell.isCurrentMonth) {
+                        cellStyle =
+                          'text-ink-muted/50 hover:bg-surface-subtle hover:text-ink-muted';
+                      }
 
-                return (
-                  <button
-                    key={cell.isoDate}
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => handleSelectDate(cell.isoDate)}
-                    className={`font-scoreboard flex h-8 w-full items-center justify-center rounded text-xs transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-court-blue ${cellStyle}`}
-                  >
-                    {cell.day}
-                  </button>
-                );
-              })}
-            </div>
+                      return (
+                        <button
+                          key={cell.isoDate}
+                          type="button"
+                          aria-pressed={isSelected}
+                          onClick={() => handleSelectDate(cell.isoDate)}
+                          className={`font-scoreboard flex h-8 w-full items-center justify-center rounded text-xs transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-court-blue ${cellStyle}`}
+                        >
+                          {cell.day}
+                        </button>
+                      );
+                    })}
+                  </div>
 
-            {/* Quick Footer Actions */}
-            <div className="mt-2.5 flex items-center justify-between border-t border-border-subtle pt-2">
-              <button
-                type="button"
-                onClick={handleSelectToday}
-                className="rounded px-2.5 py-1 text-xs font-semibold text-court-blue transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-court-blue"
-              >
-                {copy.pickers.today}
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsOpen(false)}
-                className="rounded bg-surface-subtle px-2.5 py-1 text-xs font-semibold text-ink transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-court-blue"
-              >
-                {copy.common.close}
-              </button>
-            </div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+                  {/* Quick Footer Actions */}
+                  <div className="mt-2.5 flex items-center justify-between border-t border-border-subtle pt-2">
+                    <button
+                      type="button"
+                      onClick={handleSelectToday}
+                      className="rounded px-2.5 py-1 text-xs font-semibold text-court-blue transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-court-blue"
+                    >
+                      {copy.pickers.today}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsOpen(false)}
+                      className="rounded bg-surface-subtle px-2.5 py-1 text-xs font-semibold text-ink transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-court-blue"
+                    >
+                      {copy.common.close}
+                    </button>
+                  </div>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>,
+            portalTarget,
+          )
+        : null}
     </div>
   );
 }
