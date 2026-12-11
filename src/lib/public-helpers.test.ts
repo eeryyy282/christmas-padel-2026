@@ -20,6 +20,7 @@ import {
   formatTimeWindowWib,
   getPoolMatchesSummary,
   groupKnockoutMatchesByStage,
+  normalizeExternalUrl,
   parseAdminTabParam,
   parsePoolParam,
   parseRulesConfig,
@@ -98,11 +99,13 @@ describe('public view helpers', () => {
       final_race_to: 6,
       golden_point: true,
       announcement: DEFAULT_RULES_ANNOUNCEMENT,
+      documentation_url: null,
     });
 
     const parsedPartial = parseRulesConfig({
       group_race_to: 5,
       golden_point: false,
+      documentation_url: 'https://drive.google.com/drive/folders/abc123',
       announcement: {
         categoryLabel: 'Women Beginner Open',
         arrivalMinutes: 60,
@@ -110,6 +113,7 @@ describe('public view helpers', () => {
     });
     expect(parsedPartial.group_race_to).toBe(5);
     expect(parsedPartial.golden_point).toBe(false);
+    expect(parsedPartial.documentation_url).toBe('https://drive.google.com/drive/folders/abc123');
     expect(parsedPartial.announcement.categoryLabel).toBe('Women Beginner Open');
     expect(parsedPartial.announcement.arrivalMinutes).toBe(60);
     expect(parsedPartial.announcement.woCallRule).toBe(DEFAULT_RULES_ANNOUNCEMENT.woCallRule);
@@ -338,6 +342,24 @@ describe('public view helpers', () => {
     expect(extractMatchNumber('GRP-A-3', 1)).toBe(3);
     expect(extractMatchNumber('GRP-D-10', 2)).toBe(10);
     expect(extractMatchNumber('FINAL', 7)).toBe(7);
+  });
+
+  it('sanitizes external documentation URLs and rejects unsafe schemes or malformed strings', () => {
+    expect(normalizeExternalUrl('  https://drive.google.com/drive/folders/xyz  ')).toBe(
+      'https://drive.google.com/drive/folders/xyz',
+    );
+    expect(normalizeExternalUrl('http://photos.example.com/album?id=1')).toBe(
+      'http://photos.example.com/album?id=1',
+    );
+    expect(normalizeExternalUrl('')).toBeNull();
+    expect(normalizeExternalUrl('   ')).toBeNull();
+    expect(normalizeExternalUrl(null)).toBeNull();
+    expect(normalizeExternalUrl(undefined)).toBeNull();
+    expect(normalizeExternalUrl('javascript:alert(1)')).toBeNull();
+    expect(normalizeExternalUrl('JAVASCRIPT:void(0)')).toBeNull();
+    expect(normalizeExternalUrl('data:text/html,<script>alert(1)</script>')).toBeNull();
+    expect(normalizeExternalUrl('drive.google.com/folders/missing-scheme')).toBeNull();
+    expect(normalizeExternalUrl('not a url')).toBeNull();
   });
 
   it('deduplicates identical team and player names while keeping distinct team nicknames', () => {

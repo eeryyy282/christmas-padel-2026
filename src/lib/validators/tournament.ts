@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { id as copy } from '@/i18n/id';
+import { normalizeExternalUrl } from '@/lib/public-helpers';
 
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -9,6 +10,28 @@ const positiveInt = z
   .min(1, copy.validation.positiveInteger);
 
 const nonEmptyTrimmedText = z.string().trim().min(1, copy.validation.requiredText);
+
+const optionalExternalUrl = z
+  .union([z.string(), z.null(), z.undefined()])
+  .transform((value) => {
+    if (typeof value !== 'string') {
+      return null;
+    }
+    const trimmed = value.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  })
+  .superRefine((value, ctx) => {
+    if (value === null) {
+      return;
+    }
+    if (normalizeExternalUrl(value) === null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: copy.validation.invalidUrl,
+      });
+    }
+  })
+  .transform((value) => (value === null ? null : normalizeExternalUrl(value)));
 
 export const rulesAnnouncementSchema = z.object({
   categoryLabel: nonEmptyTrimmedText,
@@ -33,6 +56,7 @@ export const rulesConfigSchema = z.object({
   final_race_to: positiveInt,
   golden_point: z.boolean(),
   announcement: rulesAnnouncementSchema.optional(),
+  documentation_url: optionalExternalUrl,
 });
 
 export const updateTournamentSettingsSchema = z.object({

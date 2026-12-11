@@ -1,8 +1,25 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { CalendarClock, ScrollText, Trophy, Users, type LucideIcon } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  CalendarClock,
+  Camera,
+  ExternalLink,
+  ScrollText,
+  Trophy,
+  Users,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { id as copy } from '@/i18n/id';
 import { buildTabUrl, parseTabParam, type PublicTabKey } from '@/lib/public-helpers';
 import { BracketView } from './bracket-view';
@@ -10,6 +27,8 @@ import { EventHeader } from './event-header';
 import { PoolsView } from './pools-view';
 import { RulesView } from './rules-view';
 import { RundownView } from './rundown-view';
+import { SponsorsSection } from './sponsors-section';
+import { useTournament } from './tournament-provider';
 
 interface TabDefinition {
   key: PublicTabKey;
@@ -28,13 +47,59 @@ interface PublicTournamentShellProps {
   initialTab: PublicTabKey;
 }
 
+function isPointOutsideElement(element: HTMLElement, clientX: number, clientY: number) {
+  const rect = element.getBoundingClientRect();
+  return clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom;
+}
+
 export function PublicTournamentShell({ initialTab }: PublicTournamentShellProps) {
+  const { rulesConfig } = useTournament();
+  const docsDialogTitleId = useId();
+  const docsDialogDescId = useId();
   const [activeTab, setActiveTab] = useState<PublicTabKey>(initialTab);
   const activeTabRef = useRef<PublicTabKey>(initialTab);
   const tablistRef = useRef<HTMLDivElement | null>(null);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const docsDialogRef = useRef<HTMLDialogElement | null>(null);
+  const docsShellRef = useRef<HTMLDivElement | null>(null);
+  const docsCloseButtonRef = useRef<HTMLButtonElement | null>(null);
+  const backdropPointerDownRef = useRef(false);
 
   activeTabRef.current = activeTab;
+  const documentationUrl = rulesConfig.documentation_url;
+
+  const openDocsModal = useCallback(() => {
+    backdropPointerDownRef.current = false;
+    docsDialogRef.current?.showModal();
+    docsCloseButtonRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  const closeDocsModal = useCallback(() => {
+    backdropPointerDownRef.current = false;
+    docsDialogRef.current?.close();
+  }, []);
+
+  const handleDocsPointerDown = useCallback((event: ReactPointerEvent<HTMLDialogElement>) => {
+    const boundsTarget = docsShellRef.current ?? event.currentTarget;
+    backdropPointerDownRef.current =
+      event.target === event.currentTarget &&
+      isPointOutsideElement(boundsTarget, event.clientX, event.clientY);
+  }, []);
+
+  const handleDocsPointerUp = useCallback(
+    (event: ReactPointerEvent<HTMLDialogElement>) => {
+      const boundsTarget = docsShellRef.current ?? event.currentTarget;
+      const shouldDismiss =
+        backdropPointerDownRef.current &&
+        event.target === event.currentTarget &&
+        isPointOutsideElement(boundsTarget, event.clientX, event.clientY);
+      backdropPointerDownRef.current = false;
+      if (shouldDismiss) {
+        closeDocsModal();
+      }
+    },
+    [closeDocsModal],
+  );
 
   const scrollTabIntoView = useCallback((index: number) => {
     // Horizontal-only tablist scrolling so vertical window scroll is never touched
@@ -128,42 +193,72 @@ export function PublicTournamentShell({ initialTab }: PublicTournamentShellProps
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div
             ref={tablistRef}
-            role="tablist"
-            aria-label={copy.tabs.navLabel}
-            className="no-scrollbar flex gap-6 overflow-x-auto overflow-y-hidden"
+            className="no-scrollbar flex items-center gap-6 overflow-x-auto overflow-y-hidden"
           >
-            {PUBLIC_TABS.map((tab, index) => {
-              const isSelected = activeTab === tab.key;
-              const Icon = tab.icon;
-              return (
-                <button
-                  key={tab.key}
-                  ref={(node) => {
-                    tabRefs.current[index] = node;
-                  }}
-                  id={`public-tab-${tab.key}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={isSelected}
-                  tabIndex={isSelected ? 0 : -1}
-                  onClick={() => handleSelectTab(tab.key, index)}
-                  onKeyDown={(event) => handleTabKeyDown(event, index)}
-                  className={`public-tab inline-flex min-h-[46px] flex-none items-center gap-2 py-3 text-sm font-semibold transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-court-blue ${
-                    isSelected ? 'text-pine' : 'text-ink-muted hover:text-pine'
-                  }`}
-                >
-                  <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
-                  <span>{tab.label}</span>
-                  {isSelected ? (
-                    <motion.span
-                      layoutId="public-active-tab-indicator"
-                      transition={{ type: 'spring', stiffness: 520, damping: 40 }}
-                      className="absolute inset-x-0 bottom-0 h-[3px] bg-pine"
-                    />
-                  ) : null}
-                </button>
-              );
-            })}
+            <div
+              role="tablist"
+              aria-label={copy.tabs.navLabel}
+              className="flex flex-none items-center gap-6"
+            >
+              {PUBLIC_TABS.map((tab, index) => {
+                const isSelected = activeTab === tab.key;
+                const Icon = tab.icon;
+                return (
+                  <button
+                    key={tab.key}
+                    ref={(node) => {
+                      tabRefs.current[index] = node;
+                    }}
+                    id={`public-tab-${tab.key}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    tabIndex={isSelected ? 0 : -1}
+                    onClick={() => handleSelectTab(tab.key, index)}
+                    onKeyDown={(event) => handleTabKeyDown(event, index)}
+                    className={`public-tab inline-flex min-h-[46px] flex-none items-center gap-2 py-3 text-sm font-semibold transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-court-blue ${
+                      isSelected ? 'text-pine' : 'text-ink-muted hover:text-pine'
+                    }`}
+                  >
+                    <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+                    <span>{tab.label}</span>
+                    {isSelected ? (
+                      <motion.span
+                        layoutId="public-active-tab-indicator"
+                        transition={{ type: 'spring', stiffness: 520, damping: 40 }}
+                        className="absolute inset-x-0 bottom-0 h-[3px] bg-pine"
+                      />
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+
+            <span aria-hidden="true" className="h-4 w-px shrink-0 bg-border" />
+
+            {documentationUrl ? (
+              <a
+                href={documentationUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={copy.documentation.externalLinkAria}
+                className="inline-flex min-h-[46px] flex-none items-center gap-1.5 py-3 text-sm font-semibold text-pine transition-colors duration-150 ease-out hover:text-court-blue focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-court-blue"
+              >
+                <Camera aria-hidden="true" className="h-4 w-4 shrink-0 text-court-blue" />
+                <span>{copy.tabs.documentation}</span>
+                <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={openDocsModal}
+                className="inline-flex min-h-[46px] flex-none items-center gap-1.5 py-3 text-sm font-semibold text-ink-muted transition-colors duration-150 ease-out hover:text-pine focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-court-blue"
+              >
+                <Camera aria-hidden="true" className="h-4 w-4 shrink-0" />
+                <span>{copy.tabs.documentation}</span>
+                <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 shrink-0 opacity-70" />
+              </button>
+            )}
           </div>
         </div>
       </nav>
@@ -183,6 +278,57 @@ export function PublicTournamentShell({ initialTab }: PublicTournamentShellProps
           {activeTab === 'rules' ? <RulesView /> : null}
         </motion.div>
       </main>
+
+      <SponsorsSection />
+
+      {/* Lightweight Native <dialog> Notice When Documentation URL Is Not Published Yet */}
+      <dialog
+        ref={docsDialogRef}
+        aria-labelledby={docsDialogTitleId}
+        aria-describedby={docsDialogDescId}
+        onPointerDown={handleDocsPointerDown}
+        onPointerUp={handleDocsPointerUp}
+        className="m-auto max-h-[90dvh] w-[calc(100vw-1.5rem)] max-w-md overflow-visible bg-transparent p-0 text-ink"
+      >
+        <div
+          ref={docsShellRef}
+          className="flex max-h-[90dvh] flex-col overflow-hidden rounded-lg border border-border bg-surface-elevated shadow-xl"
+        >
+          <div className="flex shrink-0 items-center justify-between gap-3 border-t-4 border-t-champagne bg-pine px-5 py-3.5 text-white">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <Camera aria-hidden="true" className="h-4 w-4 shrink-0 text-champagne" />
+              <h2 id={docsDialogTitleId} className="truncate text-base font-bold text-white">
+                {copy.documentation.unavailableTitle}
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={closeDocsModal}
+              aria-label={copy.common.close}
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded border border-white/15 bg-pine-elevated text-stone-200 transition-colors hover:border-champagne hover:text-champagne focus-visible:outline-2 focus-visible:outline-champagne"
+            >
+              <X aria-hidden="true" className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+            <p id={docsDialogDescId} className="text-sm leading-relaxed text-ink-muted">
+              {copy.documentation.unavailableMessage}
+            </p>
+          </div>
+
+          <div className="flex shrink-0 justify-end border-t border-border bg-white px-5 py-3.5">
+            <button
+              ref={docsCloseButtonRef}
+              type="button"
+              onClick={closeDocsModal}
+              className="inline-flex min-h-[44px] items-center justify-center rounded bg-pine px-5 text-xs font-bold text-white transition-colors hover:bg-pine-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-court-blue"
+            >
+              {copy.common.close}
+            </button>
+          </div>
+        </div>
+      </dialog>
     </div>
   );
 }

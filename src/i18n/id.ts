@@ -104,6 +104,20 @@ export const id = {
     pools: 'Pool & Grup',
     knockout: 'Knockout',
     rules: 'Peraturan',
+    documentation: 'Dokumentasi',
+  },
+
+  documentation: {
+    unavailableTitle: 'Dokumentasi Belum Tersedia',
+    unavailableMessage:
+      'Tautan Google Drive foto dokumentasi pertandingan akan segera diperbarui oleh panitia.',
+    externalLinkAria: 'Buka dokumentasi foto pertandingan di tab baru',
+  },
+
+  sponsors: {
+    eyebrow: 'Didukung Oleh',
+    title: 'Official Sponsors & Partners',
+    regionAria: 'Daftar sponsor resmi dan mitra turnamen',
   },
 
   publicStates: {
@@ -430,6 +444,12 @@ export const id = {
       timeRangePreviewPrefix: 'Tampilan Publik',
       formatLabel: 'Label Format Turnamen',
       courtCountLabel: 'Jumlah Lapangan Aktif',
+      documentationSection: 'Tautan Dokumentasi (Google Drive)',
+      documentationLabel: 'Link Google Drive Dokumentasi (Opsional)',
+      documentationPlaceholder: 'https://drive.google.com/drive/folders/...',
+      documentationHint:
+        'Isi tautan folder Google Drive untuk mengaktifkan menu Dokumentasi di portal publik. Kosongkan jika dokumentasi belum tersedia.',
+      documentationOpenButton: 'Buka Tautan',
       rulesHeading: 'Konfigurasi Race-To per Babak',
       groupRaceTo: 'Fase Grup (Pool Round-Robin)',
       qfRaceTo: 'Quarter Final (8 Besar)',
@@ -749,6 +769,7 @@ export const id = {
     invalidSlug: 'Slug hanya boleh berisi huruf kecil, angka, dan tanda hubung.',
     invalidDate: 'Format tanggal harus YYYY-MM-DD.',
     invalidTime: 'Format waktu harus HH:mm (24 jam).',
+    invalidUrl: 'Tautan harus berupa URL valid yang diawali dengan https:// atau http://.',
     endBeforeStart: 'Waktu selesai harus sama atau setelah waktu mulai.',
     endMustBeAfterStart: 'Jam selesai harus lebih akhir dari jam mulai.',
     positiveInteger: 'Nilai harus berupa bilangan bulat lebih dari 0.',

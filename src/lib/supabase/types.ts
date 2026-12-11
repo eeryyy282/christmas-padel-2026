@@ -28,6 +28,7 @@ export type RulesConfig = {
   final_race_to: number;
   golden_point: boolean;
   announcement?: RulesAnnouncement;
+  documentation_url?: string | null;
 };
 
 export type Database = {

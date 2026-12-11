@@ -19,10 +19,11 @@ export type BracketMobileStageKey = 'qf' | 'sf' | 'final';
 export type RundownPhaseCategory = 'agenda' | 'group' | 'knockout' | 'final';
 
 export type ResolvedRulesConfig = Required<
-  Omit<RulesConfig, 'playoff_race_to' | 'announcement'>
+  Omit<RulesConfig, 'playoff_race_to' | 'announcement' | 'documentation_url'>
 > & {
   playoff_race_to: number;
   announcement: RulesAnnouncement;
+  documentation_url: string | null;
 };
 
 export interface EffectiveRundownItem extends RundownItemRow {
@@ -121,6 +122,7 @@ export const FALLBACK_RULES_CONFIG: ResolvedRulesConfig = {
   final_race_to: 6,
   golden_point: true,
   announcement: DEFAULT_RULES_ANNOUNCEMENT,
+  documentation_url: null,
 };
 
 export function parseTabParam(raw: string | string[] | null | undefined): PublicTabKey {
@@ -264,6 +266,30 @@ function readNonEmptyString(value: unknown, fallback: string): string {
   return trimmed.length > 0 ? trimmed : fallback;
 }
 
+export function normalizeExternalUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') {
+    return null;
+  }
+
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (
+      (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') ||
+      parsed.hostname.trim().length === 0
+    ) {
+      return null;
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
 function parseRulesAnnouncement(rawAnnouncement: unknown): RulesAnnouncement {
   if (!rawAnnouncement || typeof rawAnnouncement !== 'object' || Array.isArray(rawAnnouncement)) {
     return { ...DEFAULT_RULES_ANNOUNCEMENT };
@@ -339,6 +365,7 @@ export function parseRulesConfig(raw: Json | null | undefined): ResolvedRulesCon
         ? record.golden_point
         : FALLBACK_RULES_CONFIG.golden_point,
     announcement: parseRulesAnnouncement(record.announcement),
+    documentation_url: normalizeExternalUrl(record.documentation_url),
   };
 }
 

@@ -1,7 +1,18 @@
 'use client';
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertCircle, ChevronDown, Eye, Loader2, RotateCcw, Save, ScrollText } from 'lucide-react';
+import {
+  AlertCircle,
+  Camera,
+  ChevronDown,
+  ExternalLink,
+  Eye,
+  Link2,
+  Loader2,
+  RotateCcw,
+  Save,
+  ScrollText,
+} from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useId, useMemo, useState, useTransition, type FormEvent } from 'react';
 import { DatePicker } from '@/components/ui/date-picker';
@@ -13,7 +24,11 @@ import {
   formatWibTimeRangeLabel,
   parseWibTimeRangeLabel,
 } from '@/lib/date-time-helpers';
-import { DEFAULT_RULES_ANNOUNCEMENT, parseRulesConfig } from '@/lib/public-helpers';
+import {
+  DEFAULT_RULES_ANNOUNCEMENT,
+  normalizeExternalUrl,
+  parseRulesConfig,
+} from '@/lib/public-helpers';
 import type { TournamentRow } from '@/lib/supabase/types';
 import {
   ADMIN_PRIMARY_BUTTON_CLASS,
@@ -56,6 +71,7 @@ export function EventSettingsForm({
   const [rangeEnd, setRangeEnd] = useState(initialParsedRange?.endTime ?? '18:00');
   const [formatLabel, setFormatLabel] = useState(tournament.format_label);
   const [courtCount, setCourtCount] = useState(String(tournament.court_count));
+  const [documentationUrl, setDocumentationUrl] = useState(initialRules.documentation_url ?? '');
 
   const [groupRaceTo, setGroupRaceTo] = useState(String(initialRules.group_race_to));
   const [qfRaceTo, setQfRaceTo] = useState(String(initialRules.qf_race_to));
@@ -107,6 +123,10 @@ export function EventSettingsForm({
     [rangeEnd, rangeStart],
   );
   const isTimeRangeValid = rangeDurationMinutes !== null && rangeDurationMinutes > 0;
+  const validDocumentationUrl = useMemo(
+    () => normalizeExternalUrl(documentationUrl),
+    [documentationUrl],
+  );
 
   const clearFieldError = (key: string) => {
     if (fieldErrors[key]) {
@@ -165,6 +185,7 @@ export function EventSettingsForm({
         third_place_race_to: Number(thirdPlaceRaceTo),
         final_race_to: Number(finalRaceTo),
         golden_point: goldenPoint,
+        documentation_url: validDocumentationUrl,
         announcement: {
           categoryLabel,
           formatDescription,
@@ -210,6 +231,13 @@ export function EventSettingsForm({
       setFieldErrors({ time_range_label: copy.validation.endMustBeAfterStart });
       setFeedback({ type: 'error', message: copy.validation.endMustBeAfterStart });
       notify({ tone: 'error', message: copy.validation.endMustBeAfterStart });
+      return;
+    }
+
+    if (documentationUrl.trim().length > 0 && !validDocumentationUrl) {
+      setFieldErrors({ 'rules_config.documentation_url': copy.validation.invalidUrl });
+      setFeedback({ type: 'error', message: copy.validation.invalidUrl });
+      notify({ tone: 'error', message: copy.validation.invalidUrl });
       return;
     }
 
@@ -555,6 +583,73 @@ export function EventSettingsForm({
             </div>
           </div>
         </div>
+
+        {/* Google Drive Documentation Link Card (persisted in rules_config.documentation_url) */}
+        <section className="overflow-hidden rounded-md border border-border bg-surface-elevated">
+          <div className="flex items-center gap-2 bg-pine px-4 py-3 text-xs font-bold tracking-tight text-white">
+            <Camera aria-hidden="true" className="h-4 w-4 shrink-0 text-champagne" />
+            <h3>{copy.admin.settings.documentationSection}</h3>
+          </div>
+
+          <div className="space-y-2.5 p-4 sm:p-6">
+            <label
+              htmlFor={`${baseId}-documentation-url`}
+              className="block text-xs font-semibold text-ink"
+            >
+              {copy.admin.settings.documentationLabel}
+            </label>
+
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="relative min-w-0 flex-1">
+                <Link2
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
+                />
+                <input
+                  id={`${baseId}-documentation-url`}
+                  name="rules_config.documentation_url"
+                  type="url"
+                  inputMode="url"
+                  value={documentationUrl}
+                  placeholder={copy.admin.settings.documentationPlaceholder}
+                  onChange={(e) => {
+                    setDocumentationUrl(e.target.value);
+                    clearFieldError('rules_config.documentation_url');
+                  }}
+                  aria-invalid={Boolean(fieldErrors['rules_config.documentation_url'])}
+                  aria-describedby={
+                    fieldErrors['rules_config.documentation_url']
+                      ? `${baseId}-doc-url-err`
+                      : `${baseId}-doc-url-hint`
+                  }
+                  className={`${UNIFORM_INPUT_CLASS} pl-9`}
+                />
+              </div>
+
+              {validDocumentationUrl ? (
+                <a
+                  href={validDocumentationUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`${ADMIN_SECONDARY_BUTTON_CLASS} shrink-0`}
+                >
+                  <span>{copy.admin.settings.documentationOpenButton}</span>
+                  <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                </a>
+              ) : null}
+            </div>
+
+            {fieldErrors['rules_config.documentation_url'] ? (
+              <p id={`${baseId}-doc-url-err`} className="text-xs font-medium text-danger">
+                {fieldErrors['rules_config.documentation_url']}
+              </p>
+            ) : null}
+
+            <p id={`${baseId}-doc-url-hint`} className="text-xs leading-relaxed text-ink-muted">
+              {copy.admin.settings.documentationHint}
+            </p>
+          </div>
+        </section>
 
         {/* Active PDF Stages Race-To Rules Configuration Fieldset */}
         <fieldset className="overflow-hidden rounded-md border border-border bg-surface-elevated">

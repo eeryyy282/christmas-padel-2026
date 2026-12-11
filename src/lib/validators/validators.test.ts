@@ -30,9 +30,35 @@ describe('tournament and domain validators', () => {
         final_race_to: 6,
         golden_point: true,
         announcement: DEFAULT_RULES_ANNOUNCEMENT,
+        documentation_url: 'https://drive.google.com/drive/folders/christmas-padel-2026',
       },
     });
     expect(validWithAnnouncement.success).toBe(true);
+    if (validWithAnnouncement.success) {
+      expect(validWithAnnouncement.data.rules_config.documentation_url).toBe(
+        'https://drive.google.com/drive/folders/christmas-padel-2026',
+      );
+    }
+
+    const invalidDocUrl = updateTournamentSettingsSchema.safeParse({
+      id: VALID_UUID_A,
+      title: 'Christmas Mini Tournament Padel Beginner 2026',
+      venue: 'Padel Reserve',
+      event_date: '2026-12-12',
+      time_range_label: '12.00 - 18.00 WIB',
+      format_label: 'Ladies Beginner · 4 Pool Round Robin + Knockout',
+      court_count: 4,
+      rules_config: {
+        group_race_to: 4,
+        qf_race_to: 4,
+        sf_race_to: 4,
+        third_place_race_to: 4,
+        final_race_to: 6,
+        golden_point: true,
+        documentation_url: 'javascript:alert(1)',
+      },
+    });
+    expect(invalidDocUrl.success).toBe(false);
 
     const invalidEmptyAnnouncement = updateTournamentSettingsSchema.safeParse({
       id: VALID_UUID_A,
