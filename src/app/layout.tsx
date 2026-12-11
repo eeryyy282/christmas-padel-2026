@@ -27,8 +27,11 @@ const jetbrainsMono = JetBrains_Mono({
   display: 'swap',
 });
 
+const siteUrl = resolveSiteUrl();
+const ogImageUrl = `${siteUrl}/og-image.jpg`;
+
 export const metadata: Metadata = {
-  metadataBase: new URL(resolveSiteUrl()),
+  metadataBase: new URL(siteUrl),
   title: {
     default: id.meta.title,
     template: id.meta.titleTemplate,
@@ -41,11 +44,22 @@ export const metadata: Metadata = {
     siteName: id.meta.siteName,
     title: id.meta.ogTitle,
     description: id.meta.ogDescription,
+    images: [
+      {
+        url: ogImageUrl,
+        secureUrl: ogImageUrl,
+        width: 1200,
+        height: 630,
+        type: 'image/jpeg',
+        alt: id.meta.ogImageAlt,
+      },
+    ],
   },
   twitter: {
     card: 'summary_large_image',
     title: id.meta.ogTitle,
     description: id.meta.ogDescription,
+    images: [ogImageUrl],
   },
 };
 

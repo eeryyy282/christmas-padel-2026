@@ -10,17 +10,6 @@ export const id = {
       'Jadwal pertandingan, klasemen 4 pool live, bagan knockout 8 besar, dan peraturan resmi Ladies Beginner (Women) di Padel Reserve. Sabtu, 12 Desember 2026 (12.00 - 18.00 WIB).',
     ogImageAlt: 'Christmas Mini Tournament Padel Beginner 2026 - Pusat Skor Resmi',
     locale: 'id_ID',
-    ogCard: {
-      categoryBadge: 'LADIES BEGINNER (WOMEN)',
-      eyebrow: 'PUSAT SKOR RESMI',
-      titleLine1: 'Christmas Mini Tournament',
-      titleLine2: 'Padel Beginner 2026',
-      dateLabel: 'Sabtu, 12 Desember 2026',
-      timeLabel: '12.00 - 18.00 WIB',
-      venueLabel: 'Lokasi: Padel Reserve',
-      formatLabel: '4 Pool · Knockout 8 Besar',
-      credit: 'Padel Tournament Hub',
-    },
   },
 
   common: {
