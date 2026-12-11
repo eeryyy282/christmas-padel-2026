@@ -4,13 +4,17 @@ import { motion } from 'framer-motion';
 
 interface PadelCourtHeroArtProps {
   className?: string;
+  courtOpacityClass?: string;
 }
 
 /**
  * Architectural isometric padel court diagram with glass walls, net mesh,
  * shimmering service boxes, and an unhurried looping Optic Padel Lime rally trajectory.
  */
-export function PadelCourtHeroArt({ className = '' }: PadelCourtHeroArtProps) {
+export function PadelCourtHeroArt({
+  className = '',
+  courtOpacityClass = 'opacity-100',
+}: PadelCourtHeroArtProps) {
   return (
     <svg
       viewBox="0 0 420 220"
@@ -18,80 +22,124 @@ export function PadelCourtHeroArt({ className = '' }: PadelCourtHeroArtProps) {
       aria-hidden="true"
       className={`select-none ${className}`}
     >
-      {/* Subtle outer architectural frame */}
-      <polygon
-        points="42,148 182,42 384,96 244,204"
-        fill="#132B4C"
-        stroke="rgba(255, 255, 255, 0.24)"
-        strokeWidth="1.5"
-      />
+      <g className={courtOpacityClass}>
+        {/* Subtle outer architectural frame */}
+        <polygon
+          points="42,148 182,42 384,96 244,204"
+          fill="#132B4C"
+          stroke="rgba(255, 255, 255, 0.24)"
+          strokeWidth="1.5"
+        />
 
-      {/* Back left panoramic glass wall */}
-      <polygon
-        points="42,148 42,106 182,14 182,42"
-        fill="rgba(255, 255, 255, 0.04)"
-        stroke="rgba(255, 255, 255, 0.22)"
-        strokeWidth="1.25"
-      />
-      <line x1="88" y1="118" x2="88" y2="76" stroke="rgba(255, 255, 255, 0.14)" strokeWidth="1" />
-      <line x1="136" y1="80" x2="136" y2="44" stroke="rgba(255, 255, 255, 0.14)" strokeWidth="1" />
+        {/* Back left panoramic glass wall */}
+        <polygon
+          points="42,148 42,106 182,14 182,42"
+          fill="rgba(255, 255, 255, 0.04)"
+          stroke="rgba(255, 255, 255, 0.22)"
+          strokeWidth="1.25"
+        />
+        <line x1="88" y1="118" x2="88" y2="76" stroke="rgba(255, 255, 255, 0.14)" strokeWidth="1" />
+        <line
+          x1="136"
+          y1="80"
+          x2="136"
+          y2="44"
+          stroke="rgba(255, 255, 255, 0.14)"
+          strokeWidth="1"
+        />
 
-      {/* Far side glass & mesh wall */}
-      <polygon
-        points="182,42 182,14 384,68 384,96"
-        fill="rgba(255, 255, 255, 0.03)"
-        stroke="rgba(255, 255, 255, 0.2)"
-        strokeWidth="1.25"
-      />
-      <line x1="232" y1="55" x2="232" y2="27" stroke="rgba(255, 255, 255, 0.12)" strokeWidth="1" />
-      <line x1="283" y1="69" x2="283" y2="41" stroke="rgba(255, 255, 255, 0.12)" strokeWidth="1" />
-      <line x1="334" y1="83" x2="334" y2="55" stroke="rgba(255, 255, 255, 0.12)" strokeWidth="1" />
+        {/* Far side glass & mesh wall */}
+        <polygon
+          points="182,42 182,14 384,68 384,96"
+          fill="rgba(255, 255, 255, 0.03)"
+          stroke="rgba(255, 255, 255, 0.2)"
+          strokeWidth="1.25"
+        />
+        <line
+          x1="232"
+          y1="55"
+          x2="232"
+          y2="27"
+          stroke="rgba(255, 255, 255, 0.12)"
+          strokeWidth="1"
+        />
+        <line
+          x1="283"
+          y1="69"
+          x2="283"
+          y2="41"
+          stroke="rgba(255, 255, 255, 0.12)"
+          strokeWidth="1"
+        />
+        <line
+          x1="334"
+          y1="83"
+          x2="334"
+          y2="55"
+          stroke="rgba(255, 255, 255, 0.12)"
+          strokeWidth="1"
+        />
 
-      {/* Court inner service lines with delicate architectural shimmer */}
-      <g className="animate-court-shimmer">
-        <line x1="84" y1="159" x2="224" y2="53" stroke="#FFFFFF" strokeWidth="1.35" />
-        <line x1="202" y1="192" x2="342" y2="85" stroke="#FFFFFF" strokeWidth="1.35" />
-        <line x1="154" y1="106" x2="272" y2="138" stroke="#FFFFFF" strokeWidth="1.35" />
+        {/* Court inner service lines with delicate architectural shimmer */}
+        <g className="animate-court-shimmer">
+          <line x1="84" y1="159" x2="224" y2="53" stroke="#FFFFFF" strokeWidth="1.35" />
+          <line x1="202" y1="192" x2="342" y2="85" stroke="#FFFFFF" strokeWidth="1.35" />
+          <line x1="154" y1="106" x2="272" y2="138" stroke="#FFFFFF" strokeWidth="1.35" />
+        </g>
+
+        {/* Net structure at court midpoint */}
+        <polygon
+          points="143,176 143,154 283,48 283,69"
+          fill="rgba(200, 245, 38, 0.08)"
+          stroke="rgba(255, 255, 255, 0.55)"
+          strokeWidth="1.5"
+        />
+        <line x1="143" y1="154" x2="283" y2="48" stroke="#FFFFFF" strokeWidth="2" />
+        <line
+          x1="171"
+          y1="155"
+          x2="171"
+          y2="133"
+          stroke="rgba(255, 255, 255, 0.25)"
+          strokeWidth="1"
+        />
+        <line
+          x1="199"
+          y1="133"
+          x2="199"
+          y2="112"
+          stroke="rgba(255, 255, 255, 0.25)"
+          strokeWidth="1"
+        />
+        <line
+          x1="227"
+          y1="112"
+          x2="227"
+          y2="91"
+          stroke="rgba(255, 255, 255, 0.25)"
+          strokeWidth="1"
+        />
+        <line
+          x1="255"
+          y1="91"
+          x2="255"
+          y2="69"
+          stroke="rgba(255, 255, 255, 0.25)"
+          strokeWidth="1"
+        />
+
+        {/* Near right glass corner accent */}
+        <polyline
+          points="384,96 384,68 352,92"
+          stroke="rgba(255, 255, 255, 0.28)"
+          strokeWidth="1.25"
+        />
+        <polyline
+          points="244,204 244,178 278,152"
+          stroke="rgba(255, 255, 255, 0.24)"
+          strokeWidth="1.25"
+        />
       </g>
-
-      {/* Net structure at court midpoint */}
-      <polygon
-        points="143,176 143,154 283,48 283,69"
-        fill="rgba(200, 245, 38, 0.08)"
-        stroke="rgba(255, 255, 255, 0.55)"
-        strokeWidth="1.5"
-      />
-      <line x1="143" y1="154" x2="283" y2="48" stroke="#FFFFFF" strokeWidth="2" />
-      <line
-        x1="171"
-        y1="155"
-        x2="171"
-        y2="133"
-        stroke="rgba(255, 255, 255, 0.25)"
-        strokeWidth="1"
-      />
-      <line
-        x1="199"
-        y1="133"
-        x2="199"
-        y2="112"
-        stroke="rgba(255, 255, 255, 0.25)"
-        strokeWidth="1"
-      />
-      <line x1="227" y1="112" x2="227" y2="91" stroke="rgba(255, 255, 255, 0.25)" strokeWidth="1" />
-      <line x1="255" y1="91" x2="255" y2="69" stroke="rgba(255, 255, 255, 0.25)" strokeWidth="1" />
-
-      {/* Near right glass corner accent */}
-      <polyline
-        points="384,96 384,68 352,92"
-        stroke="rgba(255, 255, 255, 0.28)"
-        strokeWidth="1.25"
-      />
-      <polyline
-        points="244,204 244,178 278,152"
-        stroke="rgba(255, 255, 255, 0.24)"
-        strokeWidth="1.25"
-      />
 
       {/* Origin rebound point on left court */}
       <circle cx="104" cy="118" r="3" fill="#FFFFFF" fillOpacity="0.7" />

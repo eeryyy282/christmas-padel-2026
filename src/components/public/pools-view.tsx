@@ -1,7 +1,7 @@
 'use client';
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, ChevronDown, Info, MapPin, Search, X } from 'lucide-react';
+import { ChevronDown, Info, MapPin, Search, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { PadelRacketEmblem } from '@/components/ui/padel-illustrations';
 import { id as copy } from '@/i18n/id';
@@ -110,10 +110,10 @@ function ColumnLegendPopover() {
             <div className="mb-2 border-b border-border-subtle pb-1.5 text-xs font-bold text-ink">
               {copy.pools.infoPopoverTitle}
             </div>
-            <dl className="space-y-1.5 text-xs">
+            <dl className="space-y-2 text-xs">
               {items.map((item) => (
-                <div key={item.abbr} className="flex items-start gap-2.5">
-                  <dt className="font-scoreboard flex h-5 w-7 shrink-0 items-center justify-center rounded bg-court-navy text-[11px] font-bold text-optic-lime">
+                <div key={item.abbr} className="flex items-center gap-2.5">
+                  <dt className="font-scoreboard inline-flex h-6 min-w-[2rem] shrink-0 items-center justify-center rounded bg-court-navy px-1.5 text-[11px] font-bold leading-none text-optic-lime">
                     {item.abbr}
                   </dt>
                   <dd className="leading-snug text-ink-muted">{item.desc}</dd>
@@ -154,7 +154,7 @@ function PoolCard({
           <div className="flex items-center gap-2.5">
             <span
               aria-hidden="true"
-              className="font-heading flex h-7 w-7 items-center justify-center rounded border border-white/15 bg-court-navy-elevated text-xs font-bold text-optic-lime"
+              className="font-heading inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border border-white/15 bg-court-navy-elevated text-xs font-bold leading-none text-optic-lime"
             >
               {pool.code}
             </span>
@@ -247,7 +247,7 @@ function PoolCard({
                 >
                   <th scope="row" className={`py-2.5 pr-1 font-normal ${leftBorderClass}`}>
                     <span
-                      className={`font-scoreboard inline-flex h-6 w-6 items-center justify-center rounded text-xs font-semibold ${rankPillClass}`}
+                      className={`font-scoreboard inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-xs font-semibold leading-none ${rankPillClass}`}
                     >
                       {entry.rank}
                     </span>
@@ -255,7 +255,7 @@ function PoolCard({
 
                   <td className="px-2 py-2.5">
                     <div className="flex items-center gap-1.5">
-                      <span className="font-scoreboard inline-flex shrink-0 items-center rounded border border-border-subtle bg-surface-subtle px-1.5 py-0.5 text-[10px] font-semibold text-ink-muted">
+                      <span className="font-scoreboard inline-flex h-5 min-w-[1.85rem] shrink-0 items-center justify-center rounded border border-border-subtle bg-surface-subtle px-1.5 text-[11px] font-semibold leading-none text-ink-muted">
                         {slotBadge}
                       </span>
                       <span
@@ -306,7 +306,7 @@ function PoolCard({
                   <td className="py-2.5 pl-1.5 pr-3.5 text-right">
                     {hasTeamActivity && entry.gameDiff !== 0 ? (
                       <span
-                        className={`font-scoreboard inline-flex min-w-[2.1rem] items-center justify-center rounded border px-1.5 py-0.5 text-xs font-bold ${
+                        className={`font-scoreboard inline-flex h-6 min-w-[2.25rem] items-center justify-center rounded border px-1.5 text-xs font-bold leading-none ${
                           entry.gameDiff > 0
                             ? 'border-emerald-200/80 bg-emerald-50 text-success'
                             : 'border-red-200/70 bg-red-50/80 text-danger'
@@ -433,7 +433,7 @@ function PoolCard({
                             {hasScores ? (
                               <span className="inline-flex items-center gap-1">
                                 <span
-                                  className={`font-scoreboard flex min-w-[1.65rem] items-center justify-center rounded px-1.5 py-0.5 text-xs font-bold ${
+                                  className={`font-scoreboard inline-flex h-6 min-w-[1.75rem] items-center justify-center rounded px-1.5 text-xs font-bold leading-none ${
                                     aWon
                                       ? 'bg-court-navy text-optic-lime'
                                       : 'border border-border bg-surface-elevated text-ink'
@@ -445,7 +445,7 @@ function PoolCard({
                                   -
                                 </span>
                                 <span
-                                  className={`font-scoreboard flex min-w-[1.65rem] items-center justify-center rounded px-1.5 py-0.5 text-xs font-bold ${
+                                  className={`font-scoreboard inline-flex h-6 min-w-[1.75rem] items-center justify-center rounded px-1.5 text-xs font-bold leading-none ${
                                     bWon
                                       ? 'bg-court-navy text-optic-lime'
                                       : 'border border-border bg-surface-elevated text-ink'
@@ -455,7 +455,7 @@ function PoolCard({
                                 </span>
                               </span>
                             ) : (
-                              <span className="font-scoreboard rounded bg-surface-muted px-2 py-0.5 text-[11px] font-semibold text-ink-muted">
+                              <span className="font-scoreboard inline-flex h-6 items-center justify-center rounded bg-surface-muted px-2 text-[11px] font-semibold leading-none text-ink-muted">
                                 {copy.common.vs}
                               </span>
                             )}
@@ -535,24 +535,30 @@ export function PoolsView() {
               {copy.pools.title}
             </h2>
 
-            {/* Clean Visual Qualification Pathway Chips */}
+            {/* Dual-Tone Segmented Qualification Pathway Chips (Zero arrow text or arrow icons) */}
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 rounded border border-border bg-surface-subtle px-2.5 py-1 font-semibold text-ink">
-                <span className="font-scoreboard inline-flex h-4 w-4 items-center justify-center rounded-xs bg-court-navy text-[10px] font-bold text-optic-lime">
-                  1
+              <span className="inline-flex items-stretch divide-x divide-border overflow-hidden rounded-md border border-border bg-surface-elevated font-semibold">
+                <span className="inline-flex items-center gap-2 px-2.5 py-1.5 text-ink">
+                  <span className="font-scoreboard inline-flex h-5 w-5 shrink-0 items-center justify-center rounded bg-court-navy text-xs font-bold leading-none text-optic-lime">
+                    1
+                  </span>
+                  <span className="leading-none">{copy.pools.pathway.winnerBadge}</span>
                 </span>
-                <span>{copy.pools.pathway.winnerBadge}</span>
-                <ArrowRight aria-hidden="true" className="h-3 w-3 text-ink-muted" />
-                <span className="text-court-navy">{copy.pools.pathway.winnerTarget}</span>
+                <span className="inline-flex items-center bg-surface-subtle px-2.5 py-1.5 font-bold leading-none text-court-navy">
+                  {copy.pools.pathway.winnerTarget}
+                </span>
               </span>
 
-              <span className="inline-flex items-center gap-1.5 rounded border border-amber-200 bg-amber-50/70 px-2.5 py-1 font-semibold text-ink">
-                <span className="font-scoreboard inline-flex h-4 w-4 items-center justify-center rounded-xs border border-amber-300 bg-amber-100 text-[10px] font-bold text-amber-900">
-                  2
+              <span className="inline-flex items-stretch divide-x divide-amber-200 overflow-hidden rounded-md border border-amber-200 bg-surface-elevated font-semibold">
+                <span className="inline-flex items-center gap-2 bg-amber-50/45 px-2.5 py-1.5 text-ink">
+                  <span className="font-scoreboard inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-amber-300 bg-amber-100 text-xs font-bold leading-none text-amber-900">
+                    2
+                  </span>
+                  <span className="leading-none">{copy.pools.pathway.runnerUpBadge}</span>
                 </span>
-                <span>{copy.pools.pathway.runnerUpBadge}</span>
-                <ArrowRight aria-hidden="true" className="h-3 w-3 text-ink-muted" />
-                <span className="text-amber-800">{copy.pools.pathway.runnerUpTarget}</span>
+                <span className="inline-flex items-center bg-amber-100/80 px-2.5 py-1.5 font-bold leading-none text-amber-900">
+                  {copy.pools.pathway.runnerUpTarget}
+                </span>
               </span>
             </div>
           </div>

@@ -9,8 +9,10 @@ import {
   Pencil,
   Plus,
   Radio,
+  Tag,
   Trash2,
   User,
+  X,
   type LucideIcon,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -25,6 +27,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 import { PadelRacketEmblem } from '@/components/ui/padel-illustrations';
+import { RundownPhaseBadge } from '@/components/ui/rundown-phase-badge';
 import { TimePicker } from '@/components/ui/time-picker';
 import { id as copy } from '@/i18n/id';
 import {
@@ -34,9 +37,11 @@ import {
 } from '@/lib/actions/rundown';
 import { computeDurationMinutes, stepMinuteInTimeHm } from '@/lib/date-time-helpers';
 import {
+  classifyRundownPhase,
   compareRundownItemsChronologically,
   formatTimeWib,
   formatTimeWindowWib,
+  resolveEffectiveRundownItems,
 } from '@/lib/public-helpers';
 import type { RundownItemRow, RundownStatus } from '@/lib/supabase/types';
 
@@ -93,6 +98,8 @@ const STATUS_CHOICES: readonly StatusChoiceMeta[] = [
 const UNIFORM_MODAL_INPUT_CLASS =
   'h-11 w-full rounded border border-border bg-surface-elevated px-3 text-sm text-ink transition-colors duration-150 ease-out hover:border-court-navy/45 focus-visible:border-court-blue focus-visible:outline-2 focus-visible:outline-court-blue';
 
+const WIB_ADMIN_TICK_MS = 15_000;
+
 interface SessionFormState {
   id?: string;
   startTime: string;
@@ -118,10 +125,11 @@ const EMPTY_FORM_STATE: SessionFormState = {
 
 interface RundownManagerProps {
   tournamentId: string;
+  eventDate: string;
   initialItems: RundownItemRow[];
 }
 
-export function RundownManager({ tournamentId, initialItems }: RundownManagerProps) {
+export function RundownManager({ tournamentId, eventDate, initialItems }: RundownManagerProps) {
   const router = useRouter();
   const baseId = useId();
   const [isMutating, startMutation] = useTransition();
@@ -131,6 +139,7 @@ export function RundownManager({ tournamentId, initialItems }: RundownManagerPro
   const [items, setItems] = useState<RundownItemRow[]>(initialItems);
   const [autoCompleteOngoing, setAutoCompleteOngoing] = useState(true);
   const [banner, setBanner] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [clockNow, setClockNow] = useState<Date | null>(null);
 
   const sessionDialogRef = useRef<HTMLDialogElement | null>(null);
   const deleteDialogRef = useRef<HTMLDialogElement | null>(null);
@@ -145,12 +154,30 @@ export function RundownManager({ tournamentId, initialItems }: RundownManagerPro
     setItems(initialItems);
   }, [initialItems]);
 
+  useEffect(() => {
+    setClockNow(new Date());
+    const timerId = window.setInterval(() => {
+      setClockNow(new Date());
+    }, WIB_ADMIN_TICK_MS);
+
+    return () => {
+      window.clearInterval(timerId);
+    };
+  }, []);
+
   const orderedItems = useMemo(() => [...items].sort(compareRundownItemsChronologically), [items]);
+
+  const effectiveById = useMemo(() => {
+    const resolved = resolveEffectiveRundownItems(orderedItems, eventDate, clockNow);
+    return new Map(resolved.map((entry) => [entry.id, entry]));
+  }, [clockNow, eventDate, orderedItems]);
 
   const previewDurationMinutes = useMemo(
     () => computeDurationMinutes(formState.startTime, formState.endTime),
     [formState.endTime, formState.startTime],
   );
+
+  const detectedPhase = useMemo(() => classifyRundownPhase(formState.title), [formState.title]);
 
   const openAddModal = () => {
     const lastItem = orderedItems[orderedItems.length - 1];
@@ -412,7 +439,13 @@ export function RundownManager({ tournamentId, initialItems }: RundownManagerPro
           {/* Mobile (< md): Court-side cards with min-h-[44px] touch controls */}
           <ol className="space-y-3 md:hidden">
             {orderedItems.map((item) => {
-              const isOngoing = item.status === 'ongoing';
+              const effective = effectiveById.get(item.id);
+              const isAutoTimedLive = Boolean(
+                item.status === 'pending' &&
+                effective?.isAutoTimed &&
+                effective.status === 'ongoing',
+              );
+              const isOngoing = item.status === 'ongoing' || isAutoTimedLive;
 
               return (
                 <li
@@ -423,7 +456,7 @@ export function RundownManager({ tournamentId, initialItems }: RundownManagerPro
                       : 'bg-surface-elevated'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-scoreboard text-sm font-semibold text-ink">
                       {formatTimeWindowWib(item.start_time, item.end_time, copy.common.wib)}
                     </span>
@@ -433,6 +466,19 @@ export function RundownManager({ tournamentId, initialItems }: RundownManagerPro
                       </span>{' '}
                       {copy.common.minutesShort}
                     </span>
+                  </div>
+
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <RundownPhaseBadge phase={classifyRundownPhase(item)} />
+                    {isAutoTimedLive ? (
+                      <span className="inline-flex h-6 items-center gap-1.5 rounded bg-court-navy px-2.5 text-[11px] font-semibold leading-none text-white">
+                        <span
+                          aria-hidden="true"
+                          className="inline-block h-2 w-2 rounded-full bg-optic-lime"
+                        />
+                        <span>{copy.admin.rundown.autoTimedLiveBadge}</span>
+                      </span>
+                    ) : null}
                   </div>
 
                   <h3 className="mt-1.5 font-heading text-[15px] font-semibold leading-snug text-ink">
@@ -508,7 +554,7 @@ export function RundownManager({ tournamentId, initialItems }: RundownManagerPro
               <caption className="sr-only">{copy.admin.rundown.heading}</caption>
               <thead>
                 <tr className="bg-court-navy text-xs font-semibold text-slate-100">
-                  <th scope="col" className="w-48 px-4 py-3">
+                  <th scope="col" className="w-52 px-4 py-3">
                     {copy.rundown.columns.time}
                   </th>
                   <th scope="col" className="px-4 py-3">
@@ -524,7 +570,13 @@ export function RundownManager({ tournamentId, initialItems }: RundownManagerPro
               </thead>
               <tbody className="divide-y divide-border-subtle">
                 {orderedItems.map((item) => {
-                  const isOngoing = item.status === 'ongoing';
+                  const effective = effectiveById.get(item.id);
+                  const isAutoTimedLive = Boolean(
+                    item.status === 'pending' &&
+                    effective?.isAutoTimed &&
+                    effective.status === 'ongoing',
+                  );
+                  const isOngoing = item.status === 'ongoing' || isAutoTimedLive;
 
                   return (
                     <tr
@@ -550,9 +602,23 @@ export function RundownManager({ tournamentId, initialItems }: RundownManagerPro
                           </span>{' '}
                           {copy.common.minutesShort}
                         </div>
+                        {isAutoTimedLive ? (
+                          <div className="mt-1.5">
+                            <span className="inline-flex h-6 items-center gap-1.5 rounded bg-court-navy px-2.5 text-[11px] font-semibold leading-none text-white">
+                              <span
+                                aria-hidden="true"
+                                className="inline-block h-2 w-2 rounded-full bg-optic-lime"
+                              />
+                              <span>{copy.admin.rundown.autoTimedLiveBadge}</span>
+                            </span>
+                          </div>
+                        ) : null}
                       </th>
 
                       <td className="px-4 py-3.5">
+                        <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                          <RundownPhaseBadge phase={classifyRundownPhase(item)} />
+                        </div>
                         <div className="font-heading text-[15px] font-semibold leading-snug text-ink">
                           {item.title}
                         </div>
@@ -628,254 +694,285 @@ export function RundownManager({ tournamentId, initialItems }: RundownManagerPro
         </>
       )}
 
-      {/* Native <dialog> Add / Edit Session Modal (overflow-visible so TimePicker popover layers cleanly) */}
+      {/* Mobile-Safe Native <dialog> Add / Edit Session Modal (Pinned Header + Scrollable Body + Pinned Footer) */}
       <dialog
         ref={sessionDialogRef}
         aria-labelledby={`${baseId}-session-modal-title`}
-        className="m-auto w-full max-w-lg overflow-visible rounded-md border border-border bg-surface-elevated p-0 text-ink shadow-xl"
+        className="m-auto max-h-[90dvh] w-[calc(100vw-1.5rem)] max-w-lg overflow-hidden rounded-lg border border-border bg-surface-elevated p-0 text-ink shadow-xl"
       >
-        <div className="rounded-t-md border-t-4 border-t-optic-lime bg-court-navy px-5 py-4 text-white">
-          <h1 id={`${baseId}-session-modal-title`} className="text-base font-bold text-white">
-            {formState.id ? copy.admin.rundown.modalEditTitle : copy.admin.rundown.modalAddTitle}
-          </h1>
-        </div>
-
-        <form onSubmit={handleSaveSession} noValidate className="space-y-4 p-5">
-          {modalError ? (
-            <div
-              role="alert"
-              className="rounded border border-red-200 border-l-4 border-l-danger bg-red-50 px-3 py-2 text-xs font-medium text-danger"
-            >
-              {modalError}
-            </div>
-          ) : null}
-
-          <div className="space-y-2">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1">
-                <label
-                  htmlFor={`${baseId}-start-time`}
-                  className="block text-xs font-semibold text-ink"
-                >
-                  {copy.admin.rundown.startTimeLabel}
-                </label>
-                <TimePicker
-                  id={`${baseId}-start-time`}
-                  name="start_time"
-                  value={formState.startTime}
-                  onChange={(nextStart) =>
-                    setFormState((prev) => ({ ...prev, startTime: nextStart }))
-                  }
-                  ariaInvalid={Boolean(modalFieldErrors.start_time)}
-                  align="left"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label
-                  htmlFor={`${baseId}-end-time`}
-                  className="block text-xs font-semibold text-ink"
-                >
-                  {copy.admin.rundown.endTimeLabel}
-                </label>
-                <TimePicker
-                  id={`${baseId}-end-time`}
-                  name="end_time"
-                  value={formState.endTime}
-                  onChange={(nextEnd) => setFormState((prev) => ({ ...prev, endTime: nextEnd }))}
-                  ariaInvalid={Boolean(modalFieldErrors.end_time)}
-                  align="right"
-                />
-              </div>
-            </div>
-
-            {/* Live Auto-Calculated Duration Preview */}
-            <div
-              className={`flex items-center justify-between rounded border px-3 py-2 text-xs ${
-                previewDurationMinutes !== null
-                  ? 'border-border-subtle bg-surface-subtle text-ink-muted'
-                  : 'border-red-200 bg-red-50 text-danger'
-              }`}
-            >
-              <span className="inline-flex items-center gap-1.5 font-medium">
-                <Clock aria-hidden="true" className="h-3.5 w-3.5" />
-                <span>
-                  {previewDurationMinutes !== null
-                    ? copy.pickers.durationPreview
-                    : copy.pickers.invalidDuration}
-                </span>
-              </span>
-              {previewDurationMinutes !== null ? (
-                <span className="font-semibold text-ink">
-                  <span className="font-scoreboard-inline font-bold">{previewDurationMinutes}</span>{' '}
-                  {copy.common.minutesShort}
-                </span>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <label
-              htmlFor={`${baseId}-session-title`}
-              className="block text-xs font-semibold text-ink"
-            >
-              {copy.admin.rundown.titleLabel}
-            </label>
-            <input
-              id={`${baseId}-session-title`}
-              name="title"
-              type="text"
-              required
-              value={formState.title}
-              onChange={(e) => setFormState((prev) => ({ ...prev, title: e.target.value }))}
-              aria-invalid={Boolean(modalFieldErrors.title)}
-              className={UNIFORM_MODAL_INPUT_CLASS}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1">
-              <label htmlFor={`${baseId}-area`} className="block text-xs font-semibold text-ink">
-                {copy.admin.rundown.areaLabel}
-              </label>
-              <input
-                id={`${baseId}-area`}
-                name="area_court"
-                type="text"
-                value={formState.areaCourt}
-                onChange={(e) => setFormState((prev) => ({ ...prev, areaCourt: e.target.value }))}
-                className={UNIFORM_MODAL_INPUT_CLASS}
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label htmlFor={`${baseId}-pic`} className="block text-xs font-semibold text-ink">
-                {copy.admin.rundown.picLabel}
-              </label>
-              <input
-                id={`${baseId}-pic`}
-                name="pic"
-                type="text"
-                value={formState.pic}
-                onChange={(e) => setFormState((prev) => ({ ...prev, pic: e.target.value }))}
-                className={UNIFORM_MODAL_INPUT_CLASS}
-              />
-            </div>
-          </div>
-
-          {/* Interactive 2x2 Tactile Status Selector (Zero native <select>) */}
-          <div className="space-y-1.5">
-            <span id={`${baseId}-status-label`} className="block text-xs font-semibold text-ink">
-              {copy.admin.rundown.statusLabel}
-            </span>
-            <input type="hidden" name="status" value={formState.status} />
-
-            <div
-              role="radiogroup"
-              aria-labelledby={`${baseId}-status-label`}
-              className="grid grid-cols-2 gap-2"
-            >
-              {STATUS_CHOICES.map((choice, idx) => {
-                const isSelected = formState.status === choice.value;
-                const Icon = choice.icon;
-                const isOngoingActive = isSelected && choice.value === 'ongoing';
-
-                return (
-                  <button
-                    key={choice.value}
-                    ref={(node) => {
-                      statusRadioRefs.current[idx] = node;
-                    }}
-                    type="button"
-                    role="radio"
-                    aria-checked={isSelected}
-                    tabIndex={isSelected ? 0 : -1}
-                    onClick={() => setFormState((prev) => ({ ...prev, status: choice.value }))}
-                    onKeyDown={(event) => handleStatusRadioKeyDown(event, idx)}
-                    className={`flex min-h-[54px] items-start justify-between gap-2 rounded-md border px-3 py-2 text-left transition-all duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-court-blue ${
-                      isSelected
-                        ? choice.activeCardClass
-                        : 'border-border bg-surface-elevated text-ink hover:border-court-navy/45 hover:bg-surface-subtle'
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <Icon
-                          aria-hidden="true"
-                          className={`h-3.5 w-3.5 shrink-0 ${
-                            isSelected ? choice.activeIconClass : 'text-ink-muted'
-                          }`}
-                        />
-                        <span className="truncate text-xs font-bold">{choice.label}</span>
-                      </div>
-                      <p
-                        className={`mt-0.5 truncate text-[11px] ${
-                          isOngoingActive ? 'text-slate-300' : 'text-ink-muted'
-                        }`}
-                      >
-                        {choice.description}
-                      </p>
-                    </div>
-
-                    {isSelected ? (
-                      <Check
-                        aria-hidden="true"
-                        className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
-                          isOngoingActive ? 'text-optic-lime' : 'text-current'
-                        }`}
-                      />
-                    ) : (
-                      <span
-                        aria-hidden="true"
-                        className={`mt-1 inline-block h-2 w-2 shrink-0 rounded-full ${choice.dotClass}`}
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <label htmlFor={`${baseId}-details`} className="block text-xs font-semibold text-ink">
-              {copy.admin.rundown.detailsLabel}
-            </label>
-            <textarea
-              id={`${baseId}-details`}
-              name="details"
-              rows={2}
-              value={formState.details}
-              onChange={(e) => setFormState((prev) => ({ ...prev, details: e.target.value }))}
-              className="w-full rounded border border-border bg-surface-elevated px-3 py-2 text-sm text-ink transition-colors duration-150 ease-out hover:border-court-navy/45 focus-visible:border-court-blue focus-visible:outline-2 focus-visible:outline-court-blue"
-            />
-          </div>
-
-          <div className="space-y-1">
-            <label htmlFor={`${baseId}-notes`} className="block text-xs font-semibold text-ink">
-              {copy.admin.rundown.notesLabel}
-            </label>
-            <textarea
-              id={`${baseId}-notes`}
-              name="notes"
-              rows={2}
-              value={formState.notes}
-              onChange={(e) => setFormState((prev) => ({ ...prev, notes: e.target.value }))}
-              className="w-full rounded border border-border bg-surface-elevated px-3 py-2 text-sm text-ink transition-colors duration-150 ease-out hover:border-court-navy/45 focus-visible:border-court-blue focus-visible:outline-2 focus-visible:outline-court-blue"
-            />
-          </div>
-
-          <div className="flex items-center justify-end gap-2 border-t border-border-subtle pt-4">
+        <form onSubmit={handleSaveSession} noValidate className="flex max-h-[90dvh] flex-col">
+          {/* Pinned Dark Navy Header */}
+          <div className="flex shrink-0 items-center justify-between gap-3 border-t-4 border-t-optic-lime bg-court-navy px-5 py-3.5 text-white">
+            <h1 id={`${baseId}-session-modal-title`} className="text-base font-bold text-white">
+              {formState.id ? copy.admin.rundown.modalEditTitle : copy.admin.rundown.modalAddTitle}
+            </h1>
             <button
               type="button"
               onClick={closeSessionModal}
-              className="inline-flex h-11 items-center rounded border border-border bg-surface-elevated px-4 text-xs font-semibold text-ink hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-court-blue"
+              aria-label={copy.common.close}
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-white/15 bg-court-navy-elevated text-slate-200 transition-colors hover:border-optic-lime hover:text-optic-lime focus-visible:outline-2 focus-visible:outline-optic-lime"
+            >
+              <X aria-hidden="true" className="h-4 w-4" />
+            </button>
+          </div>
+
+          {/* Independently Scrollable Form Body */}
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
+            {modalError ? (
+              <div
+                role="alert"
+                className="rounded border border-red-200 border-l-4 border-l-danger bg-red-50 px-3 py-2 text-xs font-medium text-danger"
+              >
+                {modalError}
+              </div>
+            ) : null}
+
+            <div className="space-y-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <label
+                    htmlFor={`${baseId}-start-time`}
+                    className="block text-xs font-semibold text-ink"
+                  >
+                    {copy.admin.rundown.startTimeLabel}
+                  </label>
+                  <TimePicker
+                    id={`${baseId}-start-time`}
+                    name="start_time"
+                    value={formState.startTime}
+                    onChange={(nextStart) =>
+                      setFormState((prev) => ({ ...prev, startTime: nextStart }))
+                    }
+                    ariaInvalid={Boolean(modalFieldErrors.start_time)}
+                    align="left"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label
+                    htmlFor={`${baseId}-end-time`}
+                    className="block text-xs font-semibold text-ink"
+                  >
+                    {copy.admin.rundown.endTimeLabel}
+                  </label>
+                  <TimePicker
+                    id={`${baseId}-end-time`}
+                    name="end_time"
+                    value={formState.endTime}
+                    onChange={(nextEnd) => setFormState((prev) => ({ ...prev, endTime: nextEnd }))}
+                    ariaInvalid={Boolean(modalFieldErrors.end_time)}
+                    align="responsive-right"
+                  />
+                </div>
+              </div>
+
+              {/* Live Auto-Calculated Duration Preview */}
+              <div
+                className={`flex items-center justify-between rounded border px-3 py-2 text-xs ${
+                  previewDurationMinutes !== null
+                    ? 'border-border-subtle bg-surface-subtle text-ink-muted'
+                    : 'border-red-200 bg-red-50 text-danger'
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5 font-medium">
+                  <Clock aria-hidden="true" className="h-3.5 w-3.5" />
+                  <span>
+                    {previewDurationMinutes !== null
+                      ? copy.pickers.durationPreview
+                      : copy.pickers.invalidDuration}
+                  </span>
+                </span>
+                {previewDurationMinutes !== null ? (
+                  <span className="font-semibold text-ink">
+                    <span className="font-scoreboard-inline font-bold">
+                      {previewDurationMinutes}
+                    </span>{' '}
+                    {copy.common.minutesShort}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+
+            {/* Session Title + Live Automatic Phase Classification Preview */}
+            <div className="space-y-2">
+              <div className="space-y-1">
+                <label
+                  htmlFor={`${baseId}-session-title`}
+                  className="block text-xs font-semibold text-ink"
+                >
+                  {copy.admin.rundown.titleLabel}
+                </label>
+                <input
+                  id={`${baseId}-session-title`}
+                  name="title"
+                  type="text"
+                  required
+                  value={formState.title}
+                  onChange={(e) => setFormState((prev) => ({ ...prev, title: e.target.value }))}
+                  aria-invalid={Boolean(modalFieldErrors.title)}
+                  className={UNIFORM_MODAL_INPUT_CLASS}
+                />
+              </div>
+
+              <div className="rounded-md border border-border-subtle bg-surface-subtle px-3 py-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
+                    <Tag aria-hidden="true" className="h-3.5 w-3.5 text-court-blue" />
+                    <span>{copy.admin.rundown.autoCategoryLabel}</span>
+                  </span>
+                  <RundownPhaseBadge phase={detectedPhase} />
+                </div>
+                <p className="mt-1 text-[11px] leading-relaxed text-ink-muted">
+                  {copy.admin.rundown.autoCategoryHint}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label htmlFor={`${baseId}-area`} className="block text-xs font-semibold text-ink">
+                  {copy.admin.rundown.areaLabel}
+                </label>
+                <input
+                  id={`${baseId}-area`}
+                  name="area_court"
+                  type="text"
+                  value={formState.areaCourt}
+                  onChange={(e) => setFormState((prev) => ({ ...prev, areaCourt: e.target.value }))}
+                  className={UNIFORM_MODAL_INPUT_CLASS}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label htmlFor={`${baseId}-pic`} className="block text-xs font-semibold text-ink">
+                  {copy.admin.rundown.picLabel}
+                </label>
+                <input
+                  id={`${baseId}-pic`}
+                  name="pic"
+                  type="text"
+                  value={formState.pic}
+                  onChange={(e) => setFormState((prev) => ({ ...prev, pic: e.target.value }))}
+                  className={UNIFORM_MODAL_INPUT_CLASS}
+                />
+              </div>
+            </div>
+
+            {/* Interactive 2x2 Tactile Status Selector (Zero native <select>) */}
+            <div className="space-y-1.5">
+              <span id={`${baseId}-status-label`} className="block text-xs font-semibold text-ink">
+                {copy.admin.rundown.statusLabel}
+              </span>
+              <input type="hidden" name="status" value={formState.status} />
+
+              <div
+                role="radiogroup"
+                aria-labelledby={`${baseId}-status-label`}
+                className="grid grid-cols-2 gap-2"
+              >
+                {STATUS_CHOICES.map((choice, idx) => {
+                  const isSelected = formState.status === choice.value;
+                  const Icon = choice.icon;
+                  const isOngoingActive = isSelected && choice.value === 'ongoing';
+
+                  return (
+                    <button
+                      key={choice.value}
+                      ref={(node) => {
+                        statusRadioRefs.current[idx] = node;
+                      }}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      tabIndex={isSelected ? 0 : -1}
+                      onClick={() => setFormState((prev) => ({ ...prev, status: choice.value }))}
+                      onKeyDown={(event) => handleStatusRadioKeyDown(event, idx)}
+                      className={`flex min-h-[54px] items-start justify-between gap-2 rounded-md border px-3 py-2 text-left transition-all duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-court-blue ${
+                        isSelected
+                          ? choice.activeCardClass
+                          : 'border-border bg-surface-elevated text-ink hover:border-court-navy/45 hover:bg-surface-subtle'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <Icon
+                            aria-hidden="true"
+                            className={`h-3.5 w-3.5 shrink-0 ${
+                              isSelected ? choice.activeIconClass : 'text-ink-muted'
+                            }`}
+                          />
+                          <span className="truncate text-xs font-bold">{choice.label}</span>
+                        </div>
+                        <p
+                          className={`mt-0.5 truncate text-[11px] ${
+                            isOngoingActive ? 'text-slate-300' : 'text-ink-muted'
+                          }`}
+                        >
+                          {choice.description}
+                        </p>
+                      </div>
+
+                      {isSelected ? (
+                        <Check
+                          aria-hidden="true"
+                          className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                            isOngoingActive ? 'text-optic-lime' : 'text-current'
+                          }`}
+                        />
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          className={`mt-1 inline-block h-2 w-2 shrink-0 rounded-full ${choice.dotClass}`}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor={`${baseId}-details`} className="block text-xs font-semibold text-ink">
+                {copy.admin.rundown.detailsLabel}
+              </label>
+              <textarea
+                id={`${baseId}-details`}
+                name="details"
+                rows={2}
+                value={formState.details}
+                onChange={(e) => setFormState((prev) => ({ ...prev, details: e.target.value }))}
+                className="w-full rounded border border-border bg-surface-elevated px-3 py-2 text-sm text-ink transition-colors duration-150 ease-out hover:border-court-navy/45 focus-visible:border-court-blue focus-visible:outline-2 focus-visible:outline-court-blue"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor={`${baseId}-notes`} className="block text-xs font-semibold text-ink">
+                {copy.admin.rundown.notesLabel}
+              </label>
+              <textarea
+                id={`${baseId}-notes`}
+                name="notes"
+                rows={2}
+                value={formState.notes}
+                onChange={(e) => setFormState((prev) => ({ ...prev, notes: e.target.value }))}
+                className="w-full rounded border border-border bg-surface-elevated px-3 py-2 text-sm text-ink transition-colors duration-150 ease-out hover:border-court-navy/45 focus-visible:border-court-blue focus-visible:outline-2 focus-visible:outline-court-blue"
+              />
+            </div>
+          </div>
+
+          {/* Pinned Action Footer (Always visible on mobile viewports) */}
+          <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-slate-200 bg-white px-5 py-3.5">
+            <button
+              type="button"
+              onClick={closeSessionModal}
+              className="inline-flex min-h-[44px] items-center rounded border border-border bg-surface-elevated px-4 text-xs font-semibold text-ink hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-court-blue"
             >
               {copy.common.cancel}
             </button>
             <button
               type="submit"
               disabled={isModalSaving}
-              className="inline-flex h-11 items-center rounded bg-court-navy px-4 text-xs font-bold text-white hover:bg-court-navy-elevated focus-visible:outline-2 focus-visible:outline-court-blue disabled:opacity-60"
+              className="inline-flex min-h-[44px] items-center rounded bg-court-navy px-4 text-xs font-bold text-white hover:bg-court-navy-elevated focus-visible:outline-2 focus-visible:outline-court-blue disabled:opacity-60"
             >
               {isModalSaving
                 ? copy.admin.rundown.savingSessionButton
@@ -885,42 +982,52 @@ export function RundownManager({ tournamentId, initialItems }: RundownManagerPro
         </form>
       </dialog>
 
-      {/* Native <dialog> Explicit Delete Confirmation Modal */}
+      {/* Mobile-Safe Native <dialog> Explicit Delete Confirmation Modal */}
       <dialog
         ref={deleteDialogRef}
         aria-labelledby={`${baseId}-delete-modal-title`}
-        className="m-auto w-full max-w-md rounded-md border border-border bg-surface-elevated p-0 text-ink shadow-xl"
+        className="m-auto max-h-[90dvh] w-[calc(100vw-1.5rem)] max-w-md overflow-hidden rounded-lg border border-border bg-surface-elevated p-0 text-ink shadow-xl"
       >
-        <div className="border-t-4 border-t-danger bg-court-navy px-5 py-4 text-white">
-          <h1 id={`${baseId}-delete-modal-title`} className="text-base font-bold text-white">
-            {copy.admin.rundown.deleteConfirmTitle}
-          </h1>
-        </div>
+        <div className="flex max-h-[90dvh] flex-col">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-t-4 border-t-danger bg-court-navy px-5 py-3.5 text-white">
+            <h1 id={`${baseId}-delete-modal-title`} className="text-base font-bold text-white">
+              {copy.admin.rundown.deleteConfirmTitle}
+            </h1>
+            <button
+              type="button"
+              onClick={closeDeleteModal}
+              aria-label={copy.common.close}
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-white/15 bg-court-navy-elevated text-slate-200 transition-colors hover:border-optic-lime hover:text-optic-lime focus-visible:outline-2 focus-visible:outline-optic-lime"
+            >
+              <X aria-hidden="true" className="h-4 w-4" />
+            </button>
+          </div>
 
-        <div className="space-y-4 p-5">
-          <p className="text-sm leading-relaxed text-ink-muted">
-            {copy.admin.rundown.deleteConfirmMessage}
-          </p>
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
+            <p className="text-sm leading-relaxed text-ink-muted">
+              {copy.admin.rundown.deleteConfirmMessage}
+            </p>
 
-          {itemToDelete ? (
-            <div className="rounded border border-border-subtle bg-surface-subtle px-3 py-2 text-xs">
-              <div className="font-scoreboard font-semibold text-ink">
-                {formatTimeWindowWib(
-                  itemToDelete.start_time,
-                  itemToDelete.end_time,
-                  copy.common.wib,
-                )}
+            {itemToDelete ? (
+              <div className="rounded border border-border-subtle bg-surface-subtle px-3 py-2 text-xs">
+                <div className="font-scoreboard font-semibold text-ink">
+                  {formatTimeWindowWib(
+                    itemToDelete.start_time,
+                    itemToDelete.end_time,
+                    copy.common.wib,
+                  )}
+                </div>
+                <div className="mt-0.5 font-bold text-ink">{itemToDelete.title}</div>
               </div>
-              <div className="mt-0.5 font-bold text-ink">{itemToDelete.title}</div>
-            </div>
-          ) : null}
+            ) : null}
+          </div>
 
-          <div className="flex items-center justify-end gap-2 border-t border-border-subtle pt-4">
+          <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-slate-200 bg-white px-5 py-3.5">
             <button
               type="button"
               autoFocus
               onClick={closeDeleteModal}
-              className="inline-flex h-11 items-center rounded border border-border bg-surface-elevated px-4 text-xs font-semibold text-ink hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-court-blue"
+              className="inline-flex min-h-[44px] items-center rounded border border-border bg-surface-elevated px-4 text-xs font-semibold text-ink hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-court-blue"
             >
               {copy.common.cancel}
             </button>
@@ -928,7 +1035,7 @@ export function RundownManager({ tournamentId, initialItems }: RundownManagerPro
               type="button"
               disabled={isDeleting}
               onClick={handleConfirmDelete}
-              className="inline-flex h-11 items-center rounded bg-danger px-4 text-xs font-bold text-white hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-danger disabled:opacity-60"
+              className="inline-flex min-h-[44px] items-center rounded bg-danger px-4 text-xs font-bold text-white hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-danger disabled:opacity-60"
             >
               {isDeleting
                 ? copy.admin.rundown.deletingButton

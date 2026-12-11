@@ -12,8 +12,10 @@ import {
 } from 'react';
 import {
   parseRulesConfig,
+  resolveEffectiveRundownItems,
   selectActiveRundownItem,
   type ActiveRundownSelection,
+  type EffectiveRundownItem,
 } from '@/lib/public-helpers';
 import {
   fetchTournamentSnapshotClient,
@@ -34,6 +36,7 @@ export type RealtimeConnectionStatus = 'live' | 'syncing' | 'offline';
 
 export interface TournamentContextValue {
   snapshot: TournamentSnapshot;
+  effectiveRundownItems: EffectiveRundownItem[];
   connectionStatus: RealtimeConnectionStatus;
   rulesConfig: RulesConfig;
   activeRundown: ActiveRundownSelection | null;
@@ -44,6 +47,7 @@ export interface TournamentContextValue {
 }
 
 const REALTIME_DEBOUNCE_MS = 250;
+const WIB_CLOCK_TICK_MS = 15_000;
 
 const TournamentContext = createContext<TournamentContextValue | null>(null);
 
@@ -55,6 +59,18 @@ interface TournamentProviderProps {
 export function TournamentProvider({ initialSnapshot, children }: TournamentProviderProps) {
   const [snapshot, setSnapshot] = useState<TournamentSnapshot>(initialSnapshot);
   const [connectionStatus, setConnectionStatus] = useState<RealtimeConnectionStatus>('syncing');
+  const [clockNow, setClockNow] = useState<Date | null>(null);
+
+  useEffect(() => {
+    setClockNow(new Date());
+    const intervalId = window.setInterval(() => {
+      setClockNow(new Date());
+    }, WIB_CLOCK_TICK_MS);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, []);
 
   const tournamentId = snapshot.tournament.id;
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -212,9 +228,15 @@ export function TournamentProvider({ initialSnapshot, children }: TournamentProv
     [snapshot.tournament.rules_config],
   );
 
+  const effectiveRundownItems = useMemo(
+    () =>
+      resolveEffectiveRundownItems(snapshot.rundownItems, snapshot.tournament.event_date, clockNow),
+    [clockNow, snapshot.rundownItems, snapshot.tournament.event_date],
+  );
+
   const activeRundown = useMemo(
-    () => selectActiveRundownItem(snapshot.rundownItems),
-    [snapshot.rundownItems],
+    () => selectActiveRundownItem(effectiveRundownItems),
+    [effectiveRundownItems],
   );
 
   const poolStandings = useMemo(() => {
@@ -237,6 +259,7 @@ export function TournamentProvider({ initialSnapshot, children }: TournamentProv
   const value = useMemo<TournamentContextValue>(
     () => ({
       snapshot,
+      effectiveRundownItems,
       connectionStatus,
       rulesConfig,
       activeRundown,
@@ -249,6 +272,7 @@ export function TournamentProvider({ initialSnapshot, children }: TournamentProv
       activeRundown,
       bracketState,
       connectionStatus,
+      effectiveRundownItems,
       performRefresh,
       playoffResult,
       poolStandings,

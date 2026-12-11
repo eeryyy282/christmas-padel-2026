@@ -4,15 +4,27 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   CalendarClock,
   ExternalLink,
+  Loader2,
   LogOut,
   Settings,
   Trophy,
   Users,
+  X,
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useTransition,
+  type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type SyntheticEvent,
+} from 'react';
 import { PadelRacketEmblem } from '@/components/ui/padel-illustrations';
 import { id as copy } from '@/i18n/id';
 import { signOutAdminAction } from '@/lib/actions/auth';
@@ -41,11 +53,77 @@ interface AdminShellProps {
   initialTab: AdminTabKey;
 }
 
+function isPointOutsideDialog(dialog: HTMLDialogElement, clientX: number, clientY: number) {
+  const rect = dialog.getBoundingClientRect();
+  return clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom;
+}
+
 export function AdminShell({ session, snapshotResult, initialTab }: AdminShellProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const dialogBaseId = useId();
   const [activeTab, setActiveTab] = useState<AdminTabKey>(initialTab);
+  const [isLoggingOut, startLogoutTransition] = useTransition();
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const logoutDialogRef = useRef<HTMLDialogElement | null>(null);
+  const cancelLogoutButtonRef = useRef<HTMLButtonElement | null>(null);
+  const backdropPointerDownRef = useRef(false);
+
+  const openLogoutModal = useCallback(() => {
+    backdropPointerDownRef.current = false;
+    logoutDialogRef.current?.showModal();
+    cancelLogoutButtonRef.current?.focus();
+  }, []);
+
+  const closeLogoutModal = useCallback(() => {
+    if (isLoggingOut) {
+      return;
+    }
+    backdropPointerDownRef.current = false;
+    logoutDialogRef.current?.close();
+  }, [isLoggingOut]);
+
+  const handleLogoutDialogCancel = useCallback(
+    (event: SyntheticEvent<HTMLDialogElement>) => {
+      if (isLoggingOut) {
+        event.preventDefault();
+      }
+    },
+    [isLoggingOut],
+  );
+
+  const handleLogoutDialogPointerDown = useCallback(
+    (event: ReactPointerEvent<HTMLDialogElement>) => {
+      backdropPointerDownRef.current =
+        event.target === event.currentTarget &&
+        isPointOutsideDialog(event.currentTarget, event.clientX, event.clientY);
+    },
+    [],
+  );
+
+  const handleLogoutDialogPointerUp = useCallback(
+    (event: ReactPointerEvent<HTMLDialogElement>) => {
+      const shouldDismiss =
+        !isLoggingOut &&
+        backdropPointerDownRef.current &&
+        event.target === event.currentTarget &&
+        isPointOutsideDialog(event.currentTarget, event.clientX, event.clientY);
+      backdropPointerDownRef.current = false;
+      if (shouldDismiss) {
+        closeLogoutModal();
+      }
+    },
+    [closeLogoutModal, isLoggingOut],
+  );
+
+  const handleConfirmLogout = useCallback(() => {
+    if (isLoggingOut) {
+      return;
+    }
+    startLogoutTransition(async () => {
+      await signOutAdminAction();
+    });
+  }, [isLoggingOut]);
 
   useEffect(() => {
     const paramTab = searchParams.get('tab');
@@ -118,7 +196,7 @@ export function AdminShell({ session, snapshotResult, initialTab }: AdminShellPr
             <div className="inline-flex h-9 items-center gap-2 rounded border border-white/15 bg-court-navy-elevated px-2.5 text-xs">
               <span className="font-semibold text-white">{session.profile.full_name}</span>
               <span
-                className={`rounded px-1.5 py-0.5 text-[10px] ${
+                className={`inline-flex h-5 items-center justify-center rounded px-2 text-[10px] leading-none ${
                   isSuperAdmin
                     ? 'bg-optic-lime font-bold text-court-navy'
                     : 'border border-white/15 bg-court-navy font-medium text-slate-200'
@@ -137,15 +215,14 @@ export function AdminShell({ session, snapshotResult, initialTab }: AdminShellPr
                 <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
               </Link>
 
-              <form action={signOutAdminAction}>
-                <button
-                  type="submit"
-                  className="inline-flex h-9 items-center gap-1.5 rounded border border-white/25 bg-court-navy-elevated px-3 text-xs font-semibold text-slate-200 transition-colors duration-150 ease-out hover:border-red-300 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-optic-lime"
-                >
-                  <LogOut aria-hidden="true" className="h-3.5 w-3.5" />
-                  <span>{copy.admin.login.logout}</span>
-                </button>
-              </form>
+              <button
+                type="button"
+                onClick={openLogoutModal}
+                className="inline-flex h-9 items-center gap-1.5 rounded border border-white/25 bg-court-navy-elevated px-3 text-xs font-semibold text-slate-200 transition-colors duration-150 ease-out hover:border-red-300 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-optic-lime"
+              >
+                <LogOut aria-hidden="true" className="h-3.5 w-3.5" />
+                <span>{copy.admin.login.logout}</span>
+              </button>
             </div>
           </div>
         </div>
@@ -227,6 +304,7 @@ export function AdminShell({ session, snapshotResult, initialTab }: AdminShellPr
               {activeTab === 'rundown' ? (
                 <RundownManager
                   tournamentId={snapshot.tournament.id}
+                  eventDate={snapshot.tournament.event_date}
                   initialItems={snapshot.rundownItems}
                 />
               ) : null}
@@ -276,6 +354,86 @@ export function AdminShell({ session, snapshotResult, initialTab }: AdminShellPr
           </AnimatePresence>
         )}
       </main>
+
+      {/* Premier Court Native <dialog> Logout Confirmation Modal */}
+      <dialog
+        ref={logoutDialogRef}
+        aria-labelledby={`${dialogBaseId}-logout-title`}
+        aria-describedby={`${dialogBaseId}-logout-desc`}
+        onCancel={handleLogoutDialogCancel}
+        onPointerDown={handleLogoutDialogPointerDown}
+        onPointerUp={handleLogoutDialogPointerUp}
+        className="m-auto max-h-[90dvh] w-[calc(100vw-1.5rem)] max-w-md overflow-hidden rounded-lg border border-border bg-surface-elevated p-0 text-ink shadow-xl"
+      >
+        <div className="flex max-h-[90dvh] flex-col">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-t-4 border-t-optic-lime bg-court-navy px-5 py-3.5 text-white">
+            <h1 id={`${dialogBaseId}-logout-title`} className="text-base font-bold text-white">
+              {copy.admin.login.logoutConfirmTitle}
+            </h1>
+            <button
+              type="button"
+              disabled={isLoggingOut}
+              onClick={closeLogoutModal}
+              aria-label={copy.common.close}
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-white/15 bg-court-navy-elevated text-slate-200 transition-colors hover:border-optic-lime hover:text-optic-lime focus-visible:outline-2 focus-visible:outline-optic-lime disabled:opacity-50"
+            >
+              <X aria-hidden="true" className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain px-5 py-4">
+            <p
+              id={`${dialogBaseId}-logout-desc`}
+              className="text-sm leading-relaxed text-ink-muted"
+            >
+              {copy.admin.login.logoutConfirmMessage}
+            </p>
+
+            <div className="flex items-center justify-between gap-2 rounded border border-border-subtle bg-surface-subtle px-3 py-2 text-xs">
+              <div className="min-w-0">
+                <div className="text-[11px] font-medium text-ink-muted">
+                  {copy.admin.login.signedInAsLabel}
+                </div>
+                <div className="truncate font-bold text-ink">{session.profile.full_name}</div>
+              </div>
+              <span className="inline-flex h-5 shrink-0 items-center justify-center rounded bg-court-navy px-2 text-[10px] font-bold leading-none text-optic-lime">
+                {roleLabel}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-slate-200 bg-white px-5 py-3.5">
+            <button
+              ref={cancelLogoutButtonRef}
+              type="button"
+              autoFocus
+              disabled={isLoggingOut}
+              onClick={closeLogoutModal}
+              className="inline-flex min-h-[44px] items-center rounded border border-border bg-surface-elevated px-4 text-xs font-semibold text-ink hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-court-blue disabled:opacity-60"
+            >
+              {copy.common.cancel}
+            </button>
+            <button
+              type="button"
+              disabled={isLoggingOut}
+              onClick={handleConfirmLogout}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded bg-danger px-4 text-xs font-bold text-white hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-danger disabled:opacity-60"
+            >
+              {isLoggingOut ? (
+                <>
+                  <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
+                  <span>{copy.admin.login.logoutConfirmSubmitting}</span>
+                </>
+              ) : (
+                <>
+                  <LogOut aria-hidden="true" className="h-3.5 w-3.5" />
+                  <span>{copy.admin.login.logoutConfirmSubmit}</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </dialog>
     </div>
   );
 }

@@ -132,7 +132,7 @@ export function BracketMatchCard({
         </div>
 
         <div
-          className={`font-scoreboard flex min-w-[2.25rem] items-center justify-center rounded px-2 py-1 text-xs font-bold ${
+          className={`font-scoreboard inline-flex h-7 min-w-[2.25rem] shrink-0 items-center justify-center rounded px-2 text-xs font-bold leading-none ${
             isWinner
               ? 'bg-court-navy text-optic-lime'
               : isTeamPathHighlighted
@@ -180,7 +180,7 @@ export function BracketMatchCard({
           </div>
         </div>
         <span
-          className={`inline-flex shrink-0 items-center rounded px-1.5 py-0.5 text-[10px] ${statusMeta.className}`}
+          className={`inline-flex h-5 shrink-0 items-center justify-center rounded px-2 text-[10px] leading-none ${statusMeta.className}`}
         >
           {statusMeta.label}
         </span>

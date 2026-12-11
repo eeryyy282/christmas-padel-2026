@@ -1,27 +1,16 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import {
-  AlertTriangle,
-  Check,
-  ClipboardCheck,
-  Clock,
-  GitBranch,
-  MapPin,
-  Trophy,
-  User,
-  Users,
-  type LucideIcon,
-} from 'lucide-react';
+import { AlertTriangle, Check, Clock, MapPin, User } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { PadelRacketEmblem } from '@/components/ui/padel-illustrations';
+import { RundownPhaseBadge } from '@/components/ui/rundown-phase-badge';
 import { id as copy } from '@/i18n/id';
 import {
   classifyRundownPhase,
   filterRundownItems,
   formatTimeWindowWib,
   type RundownFilterKey,
-  type RundownPhaseCategory,
 } from '@/lib/public-helpers';
 import type { RundownStatus } from '@/lib/supabase/types';
 import { useTournament } from './tournament-provider';
@@ -52,36 +41,12 @@ const STATUS_BADGE_STYLES: Record<RundownStatus, { label: string; className: str
   },
 };
 
-const PHASE_VISUAL_META: Record<
-  RundownPhaseCategory,
-  { label: string; icon: LucideIcon; badgeClass: string }
-> = {
-  checkin: {
-    label: copy.rundown.phases.checkin,
-    icon: ClipboardCheck,
-    badgeClass: 'border-border-subtle bg-surface-subtle text-ink-muted',
-  },
-  group: {
-    label: copy.rundown.phases.group,
-    icon: Users,
-    badgeClass: 'border-blue-200/80 bg-blue-50/80 text-court-blue',
-  },
-  knockout: {
-    label: copy.rundown.phases.knockout,
-    icon: GitBranch,
-    badgeClass: 'border-slate-300 bg-slate-100 text-court-navy',
-  },
-  championship: {
-    label: copy.rundown.phases.championship,
-    icon: Trophy,
-    badgeClass: 'border-amber-300/80 bg-amber-50 text-amber-800',
-  },
-};
-
 function StatusBadge({ status }: { status: RundownStatus }) {
   const style = STATUS_BADGE_STYLES[status];
   return (
-    <span className={`inline-flex items-center rounded px-2.5 py-1 text-xs ${style.className}`}>
+    <span
+      className={`inline-flex h-6 shrink-0 items-center justify-center rounded px-2.5 text-xs leading-none ${style.className}`}
+    >
       {style.label}
     </span>
   );
@@ -156,20 +121,20 @@ const TIMELINE_ITEM_VARIANTS = {
 };
 
 export function RundownView() {
-  const { snapshot } = useTournament();
+  const { effectiveRundownItems } = useTournament();
   const [activeFilter, setActiveFilter] = useState<RundownFilterKey>('all');
   const headingId = useId();
 
-  const totalSessions = snapshot.rundownItems.length;
+  const totalSessions = effectiveRundownItems.length;
   const completedSessions = useMemo(
-    () => snapshot.rundownItems.filter((item) => item.status === 'completed').length,
-    [snapshot.rundownItems],
+    () => effectiveRundownItems.filter((item) => item.status === 'completed').length,
+    [effectiveRundownItems],
   );
   const progressPct = totalSessions > 0 ? Math.round((completedSessions / totalSessions) * 100) : 0;
 
   const filteredItems = useMemo(
-    () => filterRundownItems(snapshot.rundownItems, activeFilter),
-    [activeFilter, snapshot.rundownItems],
+    () => filterRundownItems(effectiveRundownItems, activeFilter),
+    [activeFilter, effectiveRundownItems],
   );
 
   return (
@@ -183,11 +148,11 @@ export function RundownView() {
             </h2>
 
             {totalSessions > 0 ? (
-              <span className="inline-flex items-center gap-1.5 rounded bg-court-navy px-2.5 py-1 text-xs font-semibold text-white">
-                <span className="font-scoreboard font-bold text-optic-lime">
+              <span className="inline-flex h-6 items-center gap-1.5 rounded bg-court-navy px-2.5 text-xs font-semibold leading-none text-white">
+                <span className="font-scoreboard font-bold leading-none text-optic-lime">
                   {completedSessions}/{totalSessions}
                 </span>
-                <span className="text-slate-200">{copy.rundown.progressLabel}</span>
+                <span className="leading-none text-slate-200">{copy.rundown.progressLabel}</span>
               </span>
             ) : null}
           </div>
@@ -280,8 +245,6 @@ export function RundownView() {
               const isOngoing = item.status === 'ongoing';
               const isCompleted = item.status === 'completed';
               const phaseKey = classifyRundownPhase(item);
-              const phaseMeta = PHASE_VISUAL_META[phaseKey];
-              const PhaseIcon = phaseMeta.icon;
 
               return (
                 <motion.li
@@ -309,9 +272,9 @@ export function RundownView() {
                           <div className="font-scoreboard text-sm font-bold text-court-navy">
                             {formatTimeWindowWib(item.start_time, item.end_time, copy.common.wib)}
                           </div>
-                          <div className="mt-1 inline-flex items-center gap-1 rounded border border-border-subtle bg-surface-subtle px-2 py-0.5 text-xs text-ink-muted">
+                          <div className="mt-1.5 inline-flex h-6 items-center gap-1 rounded border border-border-subtle bg-surface-subtle px-2 text-xs leading-none text-ink-muted">
                             <Clock aria-hidden="true" className="h-3 w-3 shrink-0" />
-                            <span>
+                            <span className="leading-none">
                               <span className="font-scoreboard-inline font-semibold text-ink">
                                 {item.duration_minutes}
                               </span>{' '}
@@ -328,12 +291,7 @@ export function RundownView() {
                       {/* Session Phase Tag, Focal Title, Description & Metadata Chips */}
                       <div className="min-w-0 space-y-1.5">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span
-                            className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-semibold ${phaseMeta.badgeClass}`}
-                          >
-                            <PhaseIcon aria-hidden="true" className="h-3 w-3 shrink-0" />
-                            <span>{phaseMeta.label}</span>
-                          </span>
+                          <RundownPhaseBadge phase={phaseKey} />
                         </div>
 
                         <h3
@@ -358,7 +316,7 @@ export function RundownView() {
                         {item.area_court || item.pic ? (
                           <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
                             {item.area_court ? (
-                              <span className="inline-flex items-center gap-1.5 rounded border border-border-subtle bg-surface-subtle px-2.5 py-1 font-medium text-ink">
+                              <span className="inline-flex h-6 items-center gap-1.5 rounded border border-border-subtle bg-surface-subtle px-2.5 font-medium leading-none text-ink">
                                 <MapPin
                                   aria-hidden="true"
                                   className="h-3.5 w-3.5 shrink-0 text-court-navy"
@@ -367,7 +325,7 @@ export function RundownView() {
                               </span>
                             ) : null}
                             {item.pic ? (
-                              <span className="inline-flex items-center gap-1.5 rounded border border-border-subtle bg-surface-subtle px-2.5 py-1 text-ink-muted">
+                              <span className="inline-flex h-6 items-center gap-1.5 rounded border border-border-subtle bg-surface-subtle px-2.5 leading-none text-ink-muted">
                                 <User
                                   aria-hidden="true"
                                   className="h-3.5 w-3.5 shrink-0 text-ink-muted"

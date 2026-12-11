@@ -119,10 +119,10 @@ export const id = {
       completed: 'Selesai',
     },
     phases: {
-      checkin: 'Agenda & Jeda',
+      agenda: 'Agenda & Jeda',
       group: 'Fase Grup',
       knockout: 'Babak Gugur',
-      championship: 'Final & Podium',
+      final: 'Final & Podium',
     },
     columns: {
       time: 'Waktu (WIB)',
@@ -167,11 +167,6 @@ export const id = {
       winnerTarget: '8 Besar',
       runnerUpBadge: 'Runner-Up',
       runnerUpTarget: 'Play-Off',
-    },
-    legend: {
-      rankOne: 'Juara Grup → 8 Besar',
-      rankTwo: 'Runner-Up → Play-Off',
-      columnsNote: 'M: Main · W: Menang · L: Kalah · GD: Selisih Game',
     },
     columns: {
       rank: '#',
@@ -218,7 +213,8 @@ export const id = {
       final: 'Grand Final',
       podium: 'Podium Juara',
     },
-    bestTwoCriteria: 'Selisih skor terbesar → Skor menang tertinggi → Statistik fase grup',
+    bestTwoCriteriaLabel: 'Prioritas Penentuan Tiket',
+    bestTwoCriteriaSteps: ['Selisih Skor', 'Skor Menang', 'Statistik Grup'],
     bestTwoPending:
       'Menunggu seluruh 3 pertandingan Play-Off selesai untuk menentukan 2 tiket terbaik.',
     bestTwoManualNotice:
@@ -226,8 +222,10 @@ export const id = {
     bestTwoProgressLabel: 'Play-Off selesai',
     scoreDiffLabel: 'Selisih',
     ticketLabels: {
-      ticketOne: 'Tiket #1 → QF 1',
-      ticketTwo: 'Tiket #2 → QF 4',
+      ticketOne: 'Tiket #1',
+      ticketOneTarget: 'Slot QF 1',
+      ticketTwo: 'Tiket #2',
+      ticketTwoTarget: 'Slot QF 4',
     },
     podium: {
       first: 'Juara 1 (Champion)',
@@ -297,6 +295,13 @@ export const id = {
         'Kelola jalannya sesi pertandingan, klasemen pool A–F, serta bagan babak gugur dengan sinkronisasi seketika ke layar peserta.',
       showcaseLiveBadge: 'Sinkronisasi Realtime Siap',
       showcaseFooter: 'Portal kendali resmi panitia & wasit pertandingan Padel Reserve',
+      activeTournamentCardTitle: 'Info Turnamen Aktif',
+      fallbackTournamentTitle: 'Mini Turnamen Padel',
+      fallbackVenue: 'Padel Reserve',
+      fallbackDate: 'Sabtu, 12 Desember 2026',
+      fallbackTimeRange: '12.00 - 20.20 WIB',
+      fallbackCourtCount: 4,
+      creatorWatermark: 'Padel Reserve Tournament Hub · Dibuat oleh @eeryyy282',
       heading: 'Masuk Panel Admin',
       subheading: 'Gunakan akun admin terdaftar untuk mengelola skor dan jadwal turnamen.',
       emailLabel: 'Email Admin',
@@ -307,6 +312,11 @@ export const id = {
       submit: 'Masuk Panel Admin',
       submitting: 'Memverifikasi...',
       logout: 'Keluar',
+      logoutConfirmTitle: 'Keluar dari Panel Admin?',
+      logoutConfirmMessage:
+        'Sesi kontrol admin Anda pada perangkat ini akan diakhiri. Anda perlu masuk kembali untuk mengubah jadwal atau skor.',
+      logoutConfirmSubmit: 'Ya, Keluar',
+      logoutConfirmSubmitting: 'Keluar...',
       backToPublic: 'Kembali ke Portal Publik',
       invalidCredentials: 'Email atau kata sandi tidak sesuai. Silakan periksa kembali.',
       unauthorized: 'Akun ini tidak terdaftar sebagai admin turnamen.',
@@ -362,6 +372,9 @@ export const id = {
       subheading:
         'Ubah status sesi secara langsung dengan 1 klik, perbarui rincian agenda, atau tambah sesi baru.',
       autoSortHelperNote: 'Urutan sesi disusun otomatis secara kronologis berdasarkan waktu mulai.',
+      autoTimedLiveBadge: 'Aktif otomatis (WIB)',
+      autoCategoryLabel: 'Kategori Otomatis',
+      autoCategoryHint: 'Terdeteksi otomatis dari judul sesi untuk tampilan jadwal publik.',
       addButton: 'Tambah Sesi',
       editButton: 'Ubah',
       deleteButton: 'Hapus',

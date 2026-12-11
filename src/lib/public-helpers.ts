@@ -9,7 +9,12 @@ export type PublicTabKey = 'rundown' | 'pools' | 'bracket';
 export type AdminTabKey = 'rundown' | 'pools' | 'knockout' | 'settings';
 export type RundownFilterKey = 'all' | 'ongoing' | 'pending' | 'completed';
 export type BracketMobileStageKey = 'playoff' | 'qf' | 'sf' | 'final';
-export type RundownPhaseCategory = 'checkin' | 'group' | 'knockout' | 'championship';
+export type RundownPhaseCategory = 'agenda' | 'group' | 'knockout' | 'final';
+
+export interface EffectiveRundownItem extends RundownItemRow {
+  rawStatus: RundownItemRow['status'];
+  isAutoTimed: boolean;
+}
 
 export interface PoolSearchFilterResult {
   filteredPools: PoolWithStandings[];
@@ -19,7 +24,7 @@ export interface PoolSearchFilterResult {
 }
 
 export interface ActiveRundownSelection {
-  item: RundownItemRow;
+  item: EffectiveRundownItem;
   mode: 'ongoing' | 'upcoming';
 }
 
@@ -200,18 +205,43 @@ export function compareRundownItemsChronologically(
   return a.id.localeCompare(b.id);
 }
 
+const WIB_UTC_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+export function parseWibTimeToMinutes(timeValue: string): number | null {
+  const match = /^([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/.exec(timeValue.trim());
+  if (!match) {
+    return null;
+  }
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+export function getWibClockSnapshot(nowDate: Date): { wibDateIso: string; wibMinutes: number } {
+  const wibTime = new Date(nowDate.getTime() + WIB_UTC_OFFSET_MS);
+  const year = String(wibTime.getUTCFullYear()).padStart(4, '0');
+  const month = String(wibTime.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(wibTime.getUTCDate()).padStart(2, '0');
+  const wibMinutes = wibTime.getUTCHours() * 60 + wibTime.getUTCMinutes();
+
+  return {
+    wibDateIso: `${year}-${month}-${day}`,
+    wibMinutes,
+  };
+}
+
 export function classifyRundownPhase(
-  item: Pick<RundownItemRow, 'title' | 'details'>,
+  input: string | (Pick<RundownItemRow, 'title'> & { details?: string | null }),
 ): RundownPhaseCategory {
-  const titleText = item.title.toLowerCase();
-  const combined = `${titleText} ${item.details.toLowerCase()}`;
+  const rawTitle = typeof input === 'string' ? input : input.title;
+  const rawDetails = typeof input === 'string' ? '' : (input.details ?? '');
+  const titleText = rawTitle.toLowerCase();
+  const combined = `${titleText} ${rawDetails.toLowerCase()}`;
 
   if (
     /\b(registrasi|check-?in|opening|briefing|warm-?up|persiapan|door\s*prize|istirahat|refreshment)\b/i.test(
       titleText,
     )
   ) {
-    return 'checkin';
+    return 'agenda';
   }
 
   if (
@@ -223,28 +253,136 @@ export function classifyRundownPhase(
   }
 
   if (/\b(final|juara\s*3|awarding|closing|podium)\b/i.test(titleText)) {
-    return 'championship';
+    return 'final';
   }
 
   if (/\b(penyisihan|grup|pool|round[\s-]*robin)\b/i.test(combined)) {
     return 'group';
   }
 
-  return 'checkin';
+  return 'agenda';
+}
+
+/**
+ * Evaluates effective rundown item statuses in Asia/Jakarta (UTC+7 / WIB).
+ * Explicit DB statuses ('ongoing', 'completed', 'delayed') always take priority;
+ * 'pending' items automatically progress to 'ongoing' or 'completed' based on WIB clock.
+ */
+export function resolveEffectiveRundownItems(
+  items: readonly RundownItemRow[],
+  eventDate: string,
+  nowDate: Date | null,
+): EffectiveRundownItem[] {
+  const ordered = [...items].sort(compareRundownItemsChronologically);
+  const cleanEventDate = eventDate.trim();
+
+  if (!nowDate || Number.isNaN(nowDate.getTime()) || !/^\d{4}-\d{2}-\d{2}$/.test(cleanEventDate)) {
+    return ordered.map((item) => ({
+      ...item,
+      rawStatus: item.status,
+      isAutoTimed: false,
+    }));
+  }
+
+  const { wibDateIso, wibMinutes } = getWibClockSnapshot(nowDate);
+
+  let lastManualOngoingIdx = -1;
+  ordered.forEach((item, idx) => {
+    if (item.status === 'ongoing') {
+      lastManualOngoingIdx = idx;
+    }
+  });
+
+  return ordered.map((item, idx) => {
+    if (item.status !== 'pending') {
+      return {
+        ...item,
+        rawStatus: item.status,
+        isAutoTimed: false,
+      };
+    }
+
+    if (wibDateIso < cleanEventDate) {
+      return {
+        ...item,
+        rawStatus: 'pending',
+        isAutoTimed: false,
+      };
+    }
+
+    if (wibDateIso > cleanEventDate) {
+      return {
+        ...item,
+        status: 'completed',
+        rawStatus: 'pending',
+        isAutoTimed: true,
+      };
+    }
+
+    const startMin = parseWibTimeToMinutes(item.start_time);
+    const endMin = parseWibTimeToMinutes(item.end_time);
+    if (startMin === null || endMin === null) {
+      return {
+        ...item,
+        rawStatus: 'pending',
+        isAutoTimed: false,
+      };
+    }
+
+    if (wibMinutes >= endMin) {
+      return {
+        ...item,
+        status: 'completed',
+        rawStatus: 'pending',
+        isAutoTimed: true,
+      };
+    }
+
+    if (wibMinutes >= startMin && wibMinutes < endMin && lastManualOngoingIdx <= idx) {
+      return {
+        ...item,
+        status: 'ongoing',
+        rawStatus: 'pending',
+        isAutoTimed: true,
+      };
+    }
+
+    return {
+      ...item,
+      rawStatus: 'pending',
+      isAutoTimed: false,
+    };
+  });
+}
+
+function toEffectiveItem(item: RundownItemRow | EffectiveRundownItem): EffectiveRundownItem {
+  if ('isAutoTimed' in item && 'rawStatus' in item) {
+    return item;
+  }
+  return {
+    ...item,
+    rawStatus: item.status,
+    isAutoTimed: false,
+  };
 }
 
 export function selectActiveRundownItem(
-  items: readonly RundownItemRow[],
+  items: readonly (RundownItemRow | EffectiveRundownItem)[],
 ): ActiveRundownSelection | null {
   if (items.length === 0) {
     return null;
   }
 
-  const ordered = [...items].sort(compareRundownItemsChronologically);
+  const ordered = items.map(toEffectiveItem).sort(compareRundownItemsChronologically);
 
-  const ongoing = ordered.find((item) => item.status === 'ongoing');
-  if (ongoing) {
-    return { item: ongoing, mode: 'ongoing' };
+  const manualOngoing = ordered.find((item) => item.status === 'ongoing' && !item.isAutoTimed);
+  if (manualOngoing) {
+    return { item: manualOngoing, mode: 'ongoing' };
+  }
+
+  const autoOngoing = ordered.find((item) => item.status === 'ongoing');
+  if (autoOngoing) {
+    return { item: autoOngoing, mode: 'ongoing' };
   }
 
   const nextPending = ordered.find((item) => item.status === 'pending');
@@ -260,10 +398,10 @@ export function selectActiveRundownItem(
   return null;
 }
 
-export function filterRundownItems(
-  items: readonly RundownItemRow[],
+export function filterRundownItems<T extends RundownItemRow>(
+  items: readonly T[],
   filter: RundownFilterKey,
-): RundownItemRow[] {
+): T[] {
   const ordered = [...items].sort(compareRundownItemsChronologically);
   if (filter === 'all') {
     return ordered;

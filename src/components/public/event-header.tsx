@@ -16,7 +16,12 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { PadelCourtHeroArt, PadelRacketEmblem } from '@/components/ui/padel-illustrations';
 import { id as copy } from '@/i18n/id';
-import { formatIndonesianDate, formatTimeWib, formatTimeWindowWib } from '@/lib/public-helpers';
+import {
+  compareRundownItemsChronologically,
+  formatIndonesianDate,
+  formatTimeWib,
+  formatTimeWindowWib,
+} from '@/lib/public-helpers';
 import { MatchdayCountdown } from './matchday-countdown';
 import { useTournament, type RealtimeConnectionStatus } from './tournament-provider';
 
@@ -42,31 +47,34 @@ const CONNECTION_META: Record<
 };
 
 export function EventHeader() {
-  const { snapshot, connectionStatus, rulesConfig, activeRundown } = useTournament();
-  const { tournament, rundownItems, matches } = snapshot;
+  const { snapshot, effectiveRundownItems, connectionStatus, rulesConfig, activeRundown } =
+    useTournament();
+  const { tournament, matches } = snapshot;
   const [isRulesOpen, setIsRulesOpen] = useState(false);
 
   const formattedDate = formatIndonesianDate(tournament.event_date);
   const connection = CONNECTION_META[connectionStatus];
 
   const kickoffTimeHm = useMemo(() => {
-    if (rundownItems.length === 0) {
+    if (effectiveRundownItems.length === 0) {
       return '12:00';
     }
-    const sorted = [...rundownItems].sort((a, b) => a.sort_order - b.sort_order);
+    const sorted = [...effectiveRundownItems].sort(compareRundownItemsChronologically);
     return sorted[0] ? formatTimeWib(sorted[0].start_time) : '12:00';
-  }, [rundownItems]);
+  }, [effectiveRundownItems]);
 
   const hasOngoingActivity = useMemo(
     () =>
-      rundownItems.some((item) => item.status === 'ongoing') ||
+      effectiveRundownItems.some((item) => item.status === 'ongoing') ||
       matches.some((match) => match.status === 'ongoing'),
-    [matches, rundownItems],
+    [effectiveRundownItems, matches],
   );
 
   const allSessionsCompleted = useMemo(
-    () => rundownItems.length > 0 && rundownItems.every((item) => item.status === 'completed'),
-    [rundownItems],
+    () =>
+      effectiveRundownItems.length > 0 &&
+      effectiveRundownItems.every((item) => item.status === 'completed'),
+    [effectiveRundownItems],
   );
 
   const stageRules = [
@@ -79,10 +87,18 @@ export function EventHeader() {
   ];
 
   return (
-    <header className="court-header-pattern border-b border-court-navy-elevated text-white">
-      <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-6">
+    <header className="court-header-pattern relative overflow-hidden border-b border-court-navy-elevated text-white">
+      <div className="relative mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-6">
+        {/* Mobile (< lg) Subtle Right-Anchored Court Illustration Overlay with Soft Left-to-Right Mask */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-6 top-11 z-0 w-64 [mask-image:linear-gradient(to_right,transparent_0%,rgba(0,0,0,0.45)_38%,black_100%)] sm:right-2 sm:top-8 sm:w-80 lg:hidden"
+        >
+          <PadelCourtHeroArt courtOpacityClass="opacity-25" className="h-auto w-full opacity-90" />
+        </div>
+
         {/* Top Broadcast Utility Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
           <div className="inline-flex items-center gap-2.5">
             <PadelRacketEmblem variant="dark" className="h-7 w-7" />
             <span className="font-heading text-xs font-bold tracking-wide text-slate-200">
@@ -95,7 +111,7 @@ export function EventHeader() {
               role="status"
               aria-live="polite"
               aria-label={copy.header.connectionLabel}
-              className="inline-flex h-8 items-center gap-2 rounded border border-white/15 bg-court-navy-elevated px-2.5 text-xs font-medium"
+              className="inline-flex h-8 items-center gap-2 rounded border border-white/15 bg-court-navy-elevated px-2.5 text-xs font-medium leading-none"
             >
               <span className="relative flex h-2 w-2">
                 {connectionStatus === 'live' ? (
@@ -114,7 +130,7 @@ export function EventHeader() {
 
             <Link
               href="/admin"
-              className="inline-flex h-8 items-center gap-1 rounded border border-white/25 bg-white/5 px-3 text-xs font-semibold text-white transition-colors duration-150 ease-out hover:border-optic-lime hover:text-optic-lime focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-optic-lime"
+              className="inline-flex h-8 items-center gap-1 rounded border border-white/25 bg-white/5 px-3 text-xs font-semibold leading-none text-white transition-colors duration-150 ease-out hover:border-optic-lime hover:text-optic-lime focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-optic-lime"
             >
               <span>{copy.header.adminLink}</span>
               <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
@@ -123,7 +139,7 @@ export function EventHeader() {
         </div>
 
         {/* Desktop 2-Column Editorial Hero */}
-        <div className="mt-4 grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
+        <div className="relative z-10 mt-4 grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
           <div className="min-w-0 space-y-3.5 lg:col-span-7">
             <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl lg:text-[2rem]">
               {tournament.title}
@@ -188,7 +204,7 @@ export function EventHeader() {
                 type="button"
                 aria-expanded={isRulesOpen}
                 onClick={() => setIsRulesOpen((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 rounded border border-white/20 bg-court-navy-elevated px-2.5 py-1 text-xs font-semibold text-white transition-colors duration-150 hover:border-optic-lime hover:text-optic-lime focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-optic-lime"
+                className="inline-flex h-7 items-center gap-1.5 rounded border border-white/20 bg-court-navy-elevated px-2.5 text-xs font-semibold leading-none text-white transition-colors duration-150 hover:border-optic-lime hover:text-optic-lime focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-optic-lime"
               >
                 <SlidersHorizontal aria-hidden="true" className="h-3.5 w-3.5" />
                 <span>{isRulesOpen ? copy.header.hideRules : copy.header.viewRules}</span>
@@ -202,7 +218,7 @@ export function EventHeader() {
             </div>
           </div>
 
-          {/* Right Column: Bespoke Architectural Padel Court Vector Art */}
+          {/* Right Column (lg+): Full Bespoke Architectural Padel Court Vector Art */}
           <div className="hidden lg:col-span-5 lg:flex lg:justify-end">
             <PadelCourtHeroArt className="h-auto w-full max-w-[360px]" />
           </div>
@@ -216,7 +232,7 @@ export function EventHeader() {
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
               transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-              className="overflow-hidden"
+              className="relative z-10 overflow-hidden"
             >
               <div className="mt-3 rounded-md border border-white/15 bg-court-navy-elevated p-3.5">
                 <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -261,7 +277,7 @@ export function EventHeader() {
                 ? copy.header.activeSessionPrefix
                 : copy.header.nextSessionPrefix
             }
-            className={`mt-4 rounded-md border border-white/10 border-l-4 bg-court-navy-elevated px-4 py-3 ${
+            className={`relative z-10 mt-4 rounded-md border border-white/10 border-l-4 bg-court-navy-elevated px-4 py-3 ${
               activeRundown.mode === 'ongoing' ? 'border-l-optic-lime' : 'border-l-slate-400'
             }`}
           >

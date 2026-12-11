@@ -79,7 +79,7 @@ export function PodiumSection({ podium, teamsById, layout = 'grid' }: PodiumSect
           <div className="relative z-10 flex flex-col items-center">
             <ChampionTrophyArt className={isSteppedGrid ? 'h-13 w-13' : 'h-11 w-11'} />
 
-            <span className="font-scoreboard mt-2 inline-flex items-center rounded border border-amber-300/40 bg-court-navy-elevated px-2.5 py-0.5 text-[11px] font-bold text-amber-300">
+            <span className="font-scoreboard mt-2 inline-flex h-6 items-center justify-center rounded border border-amber-300/40 bg-court-navy-elevated px-2.5 text-[11px] font-bold leading-none text-amber-300">
               #01
             </span>
 
@@ -116,7 +116,7 @@ export function PodiumSection({ podium, teamsById, layout = 'grid' }: PodiumSect
 
           <div className="flex flex-col items-center">
             <SilverMedalArt className={isSteppedGrid ? 'h-10 w-10' : 'h-9 w-9'} />
-            <span className="font-scoreboard mt-1.5 inline-flex items-center rounded border border-slate-300 bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700">
+            <span className="font-scoreboard mt-1.5 inline-flex h-6 items-center justify-center rounded border border-slate-300 bg-slate-100 px-2.5 text-[11px] font-bold leading-none text-slate-700">
               #02
             </span>
             <div className="mt-1 text-[11px] font-medium text-ink-muted">
@@ -152,7 +152,7 @@ export function PodiumSection({ podium, teamsById, layout = 'grid' }: PodiumSect
 
           <div className="flex flex-col items-center">
             <BronzeMedalArt className={isSteppedGrid ? 'h-10 w-10' : 'h-9 w-9'} />
-            <span className="font-scoreboard mt-1.5 inline-flex items-center rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+            <span className="font-scoreboard mt-1.5 inline-flex h-6 items-center justify-center rounded border border-amber-300 bg-amber-50 px-2.5 text-[11px] font-bold leading-none text-amber-800">
               #03
             </span>
             <div className="mt-1 text-[11px] font-medium text-ink-muted">

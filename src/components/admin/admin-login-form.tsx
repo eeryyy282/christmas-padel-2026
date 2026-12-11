@@ -1,7 +1,19 @@
 'use client';
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Calendar,
+  Clock,
+  Eye,
+  EyeOff,
+  LayoutGrid,
+  Loader2,
+  Lock,
+  Mail,
+  MapPin,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useId, useRef, useState, useTransition, type FormEvent } from 'react';
@@ -9,7 +21,29 @@ import { PadelCourtHeroArt, PadelRacketEmblem } from '@/components/ui/padel-illu
 import { id as copy } from '@/i18n/id';
 import { signInAdminAction } from '@/lib/actions/auth';
 
-export function AdminLoginForm() {
+export interface LoginTournamentSummary {
+  title: string;
+  venue: string;
+  formattedDate: string;
+  timeRangeLabel: string;
+  courtCount: number;
+}
+
+interface AdminLoginFormProps {
+  tournamentSummary?: LoginTournamentSummary;
+}
+
+const DEFAULT_TOURNAMENT_SUMMARY: LoginTournamentSummary = {
+  title: copy.admin.login.fallbackTournamentTitle,
+  venue: copy.admin.login.fallbackVenue,
+  formattedDate: copy.admin.login.fallbackDate,
+  timeRangeLabel: copy.admin.login.fallbackTimeRange,
+  courtCount: copy.admin.login.fallbackCourtCount,
+};
+
+export function AdminLoginForm({
+  tournamentSummary = DEFAULT_TOURNAMENT_SUMMARY,
+}: AdminLoginFormProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
@@ -50,7 +84,7 @@ export function AdminLoginForm() {
   };
 
   return (
-    <div className="min-h-screen bg-surface-elevated lg:grid lg:grid-cols-12">
+    <div className="flex min-h-screen flex-col bg-surface lg:grid lg:grid-cols-12">
       {/* Desktop (lg+) Left Premier Court Showcase Panel */}
       <aside className="court-header-pattern hidden flex-col justify-between border-r border-court-navy-elevated p-10 text-white lg:col-span-7 lg:flex xl:p-14">
         <div className="flex items-center justify-between gap-4">
@@ -61,11 +95,11 @@ export function AdminLoginForm() {
             </span>
           </div>
 
-          <div className="inline-flex items-center gap-2 rounded border border-optic-lime/35 bg-court-navy-elevated px-3 py-1.5 text-xs font-semibold text-optic-lime">
+          <div className="inline-flex h-8 items-center gap-2 rounded border border-optic-lime/35 bg-court-navy-elevated px-3 text-xs font-semibold leading-none text-optic-lime">
             <span className="relative flex h-2 w-2">
               <span
                 aria-hidden="true"
-                className="absolute inline-flex h-full w-full animate-ping rounded-full bg-optic-lime opacity-75"
+                className="animate-live-radar absolute inline-flex h-full w-full rounded-full bg-optic-lime"
               />
               <span
                 aria-hidden="true"
@@ -76,8 +110,8 @@ export function AdminLoginForm() {
           </div>
         </div>
 
-        <div className="my-auto space-y-6 py-8">
-          <PadelCourtHeroArt className="h-auto w-full max-w-[440px]" />
+        <div className="my-auto space-y-6 py-6">
+          <PadelCourtHeroArt className="h-auto w-full max-w-[420px]" />
 
           <div className="max-w-xl space-y-2.5">
             <p className="text-xs font-bold tracking-wide text-optic-lime">
@@ -90,6 +124,50 @@ export function AdminLoginForm() {
               {copy.admin.login.showcaseDescription}
             </p>
           </div>
+
+          {/* Info Turnamen Aktif Summary Card */}
+          <div className="max-w-xl rounded-lg border border-white/15 bg-court-navy-elevated p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold tracking-wide text-optic-lime">
+                {copy.admin.login.activeTournamentCardTitle}
+              </span>
+              <span className="font-scoreboard-inline rounded border border-white/15 bg-court-navy px-2 py-0.5 text-[11px] font-semibold text-slate-200">
+                {tournamentSummary.courtCount} {copy.header.courtsLabel}
+              </span>
+            </div>
+            <p className="mt-1 font-heading text-base font-bold text-white">
+              {tournamentSummary.title}
+            </p>
+
+            <div className="mt-3 grid grid-cols-2 gap-2.5 border-t border-white/10 pt-3 text-xs text-slate-200">
+              <span className="inline-flex items-center gap-1.5 font-medium text-white">
+                <MapPin aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-optic-lime" />
+                <span className="truncate">{tournamentSummary.venue}</span>
+              </span>
+
+              <span className="inline-flex items-center gap-1.5">
+                <Calendar aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                <span className="truncate">{tournamentSummary.formattedDate}</span>
+              </span>
+
+              <span className="inline-flex items-center gap-1.5 text-white">
+                <Clock aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                <span className="font-scoreboard-inline truncate">
+                  {tournamentSummary.timeRangeLabel}
+                </span>
+              </span>
+
+              <span className="inline-flex items-center gap-1.5">
+                <LayoutGrid aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                <span>
+                  <span className="font-scoreboard-inline font-semibold text-white">
+                    {tournamentSummary.courtCount}
+                  </span>{' '}
+                  {copy.header.courtsLabel}
+                </span>
+              </span>
+            </div>
+          </div>
         </div>
 
         <div className="border-t border-white/10 pt-4 text-xs text-slate-400">
@@ -97,49 +175,79 @@ export function AdminLoginForm() {
         </div>
       </aside>
 
-      {/* Mobile (< lg) Compact Court Navy Branded Header Banner */}
+      {/* Mobile (< lg) Athletic Mini Showcase Banner with Scaled Visible Court Art */}
       <header className="court-header-pattern border-b border-court-navy-elevated px-4 py-4 text-white sm:px-6 lg:hidden">
-        <div className="mx-auto flex max-w-md items-center justify-between gap-3">
-          <div className="inline-flex min-w-0 items-center gap-2.5">
-            <PadelRacketEmblem variant="dark" className="h-7 w-7" />
-            <div className="min-w-0">
-              <div className="truncate font-heading text-xs font-bold text-white">
+        <div className="mx-auto max-w-md space-y-3.5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="inline-flex min-w-0 items-center gap-2.5">
+              <PadelRacketEmblem variant="dark" className="h-7 w-7" />
+              <span className="truncate font-heading text-xs font-bold text-white">
                 {copy.admin.login.brandBadge}
-              </div>
-              <div className="truncate text-[11px] font-medium text-optic-lime">
-                {copy.admin.login.showcaseSummary}
-              </div>
+              </span>
             </div>
+
+            <Link
+              href="/"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded border border-white/25 bg-white/5 px-3 text-xs font-semibold text-white transition-colors duration-150 hover:border-optic-lime hover:text-optic-lime focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-optic-lime"
+            >
+              <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" />
+              <span>{copy.common.back}</span>
+            </Link>
           </div>
 
-          <Link
-            href="/"
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded border border-white/25 bg-white/5 px-3 text-xs font-semibold text-white transition-colors duration-150 hover:border-optic-lime hover:text-optic-lime focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-optic-lime"
-          >
-            <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" />
-            <span>{copy.common.back}</span>
-          </Link>
+          {/* Mobile Mini Tournament Showcase + Visible Court Art */}
+          <div className="grid grid-cols-[1fr_132px] items-center gap-3 rounded-lg border border-white/15 bg-court-navy-elevated p-3.5 sm:grid-cols-[1fr_168px]">
+            <div className="min-w-0 space-y-1">
+              <div className="text-[11px] font-bold tracking-wide text-optic-lime">
+                {copy.admin.login.activeTournamentCardTitle}
+              </div>
+              <div className="truncate font-heading text-sm font-bold text-white sm:text-base">
+                {tournamentSummary.title}
+              </div>
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pt-0.5 text-[11px] text-slate-200">
+                <span className="inline-flex items-center gap-1 font-medium text-white">
+                  <MapPin aria-hidden="true" className="h-3 w-3 shrink-0 text-optic-lime" />
+                  <span>{tournamentSummary.venue}</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Calendar aria-hidden="true" className="h-3 w-3 shrink-0 text-slate-400" />
+                  <span>{tournamentSummary.formattedDate}</span>
+                </span>
+              </div>
+            </div>
+
+            <PadelCourtHeroArt className="h-auto w-full" />
+          </div>
         </div>
       </header>
 
-      {/* Right Sign-In Panel */}
-      <main className="flex flex-col justify-between bg-surface-subtle px-4 py-8 sm:px-8 lg:col-span-5 lg:bg-surface-elevated lg:px-10 lg:py-10 xl:px-12">
+      {/* Right Sign-In Panel on Crisp #F1F5F9 Light Canvas */}
+      <main className="flex flex-1 flex-col justify-between bg-surface px-4 py-7 sm:px-8 lg:col-span-5 lg:px-10 lg:py-10 xl:px-12">
         <div className="hidden justify-end lg:flex">
           <Link
             href="/"
-            className="inline-flex h-9 items-center gap-1.5 rounded border border-border bg-surface-subtle px-3 text-xs font-semibold text-ink transition-colors duration-150 hover:border-court-navy/50 hover:text-court-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-court-blue"
+            className="inline-flex h-9 items-center gap-1.5 rounded border border-slate-200 bg-white px-3 text-xs font-semibold text-ink shadow-2xs transition-colors duration-150 hover:border-court-navy/50 hover:text-court-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-court-blue"
           >
             <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" />
             <span>{copy.admin.login.backToPublic}</span>
           </Link>
         </div>
 
-        <section className="mx-auto my-auto w-full max-w-sm rounded-md border border-border bg-surface-elevated p-6 shadow-xs lg:border-0 lg:p-0 lg:shadow-none">
-          <div className="space-y-1.5">
-            <h1 className="text-2xl font-bold tracking-tight text-ink">
-              {copy.admin.login.heading}
-            </h1>
-            <p className="text-sm leading-relaxed text-ink-muted">{copy.admin.login.subheading}</p>
+        {/* Refined Elevated White Login Card */}
+        <section className="mx-auto my-auto w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+          <div className="space-y-3">
+            <div className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-surface-subtle">
+              <PadelRacketEmblem variant="light" className="h-7 w-7" />
+            </div>
+
+            <div className="space-y-1">
+              <h1 className="text-2xl font-bold tracking-tight text-ink">
+                {copy.admin.login.heading}
+              </h1>
+              <p className="text-sm leading-relaxed text-ink-muted">
+                {copy.admin.login.subheading}
+              </p>
+            </div>
           </div>
 
           <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
@@ -269,9 +377,10 @@ export function AdminLoginForm() {
           </form>
         </section>
 
-        <div className="mt-8 text-center text-xs text-ink-muted lg:text-left">
-          {copy.meta.siteName}
-        </div>
+        {/* Creator Watermark (visible on both desktop and mobile) */}
+        <footer className="mt-6 text-center text-xs font-medium text-ink-muted">
+          {copy.admin.login.creatorWatermark}
+        </footer>
       </main>
     </div>
   );

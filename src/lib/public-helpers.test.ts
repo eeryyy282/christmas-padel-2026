@@ -18,6 +18,7 @@ import {
   parseAdminTabParam,
   parseRulesConfig,
   parseTabParam,
+  resolveEffectiveRundownItems,
   resolveMatchTeamDisplay,
   selectActiveRundownItem,
 } from './public-helpers';
@@ -481,26 +482,127 @@ describe('public view helpers', () => {
     expect(sorted.map((item) => item.start_time)).toEqual(['11:30:00', '12:00:00', '12:40:00']);
 
     expect(classifyRundownPhase({ title: 'Registrasi Ulang & Check-in', details: '' })).toBe(
-      'checkin',
+      'agenda',
     );
+    expect(classifyRundownPhase('Registrasi Ulang & Check-in')).toBe('agenda');
     expect(
       classifyRundownPhase({
         title: 'Babak Penyisihan - Sesi 1 (GRUP A, B, C dan D)',
         details: '',
       }),
     ).toBe('group');
-    expect(classifyRundownPhase({ title: 'Babak Quarter Final (8 Besar)', details: '' })).toBe(
-      'knockout',
-    );
+    expect(classifyRundownPhase('Babak Quarter Final (8 Besar)')).toBe('knockout');
     expect(classifyRundownPhase({ title: 'Babak Semi Final (4 Besar)', details: '' })).toBe(
       'knockout',
     );
-    expect(classifyRundownPhase({ title: 'FINAL & Perebutan Juara 3', details: '' })).toBe(
-      'championship',
-    );
+    expect(classifyRundownPhase('FINAL & Perebutan Juara 3')).toBe('final');
     expect(classifyRundownPhase({ title: 'Awarding, Foto Bersama & Closing', details: '' })).toBe(
-      'championship',
+      'final',
     );
+  });
+
+  it('auto-progresses pending rundown items by Asia/Jakarta (WIB) clock while preserving manual Admin overrides', () => {
+    const eventDate = '2026-12-12';
+    const baseItems: RundownItemRow[] = [
+      {
+        ...makeRundownItem(1, 'pending', 'Registrasi'),
+        id: 'r-1',
+        start_time: '12:00:00',
+        end_time: '12:40:00',
+      },
+      {
+        ...makeRundownItem(2, 'pending', 'Opening'),
+        id: 'r-2',
+        start_time: '12:40:00',
+        end_time: '12:55:00',
+      },
+      {
+        ...makeRundownItem(3, 'delayed', 'Sesi Tertunda Manual'),
+        id: 'r-3',
+        start_time: '12:55:00',
+        end_time: '13:30:00',
+      },
+      {
+        ...makeRundownItem(4, 'completed', 'Sesi Selesai Manual'),
+        id: 'r-4',
+        start_time: '13:30:00',
+        end_time: '14:45:00',
+      },
+      {
+        ...makeRundownItem(5, 'pending', 'Sesi Sore'),
+        id: 'r-5',
+        start_time: '14:45:00',
+        end_time: '16:00:00',
+      },
+    ];
+
+    // 1. Before eventDate (2026-12-11 20:00 WIB == 2026-12-11T13:00:00Z): all pending stay pending
+    const beforeDate = resolveEffectiveRundownItems(
+      baseItems,
+      eventDate,
+      new Date('2026-12-11T13:00:00Z'),
+    );
+    expect(beforeDate.map((i) => ({ id: i.id, status: i.status, auto: i.isAutoTimed }))).toEqual([
+      { id: 'r-1', status: 'pending', auto: false },
+      { id: 'r-2', status: 'pending', auto: false },
+      { id: 'r-3', status: 'delayed', auto: false },
+      { id: 'r-4', status: 'completed', auto: false },
+      { id: 'r-5', status: 'pending', auto: false },
+    ]);
+
+    // 2. Exact start_time minute on eventDate in WIB (12:00 WIB == 05:00 UTC): r-1 auto-transitions to ongoing
+    const atKickoff = resolveEffectiveRundownItems(
+      baseItems,
+      eventDate,
+      new Date('2026-12-12T05:00:00Z'),
+    );
+    expect(atKickoff[0]).toMatchObject({
+      id: 'r-1',
+      status: 'ongoing',
+      rawStatus: 'pending',
+      isAutoTimed: true,
+    });
+    expect(atKickoff[1]).toMatchObject({
+      id: 'r-2',
+      status: 'pending',
+      isAutoTimed: false,
+    });
+
+    // 3. Past r-1 end_time & inside r-3 window (13:10 WIB == 06:10 UTC):
+    //    r-1 & r-2 auto-complete, manual 'delayed' on r-3 & manual 'completed' on r-4 are strictly preserved!
+    const midAfternoon = resolveEffectiveRundownItems(
+      baseItems,
+      eventDate,
+      new Date('2026-12-12T06:10:00Z'),
+    );
+    expect(midAfternoon.map((i) => ({ id: i.id, status: i.status, auto: i.isAutoTimed }))).toEqual([
+      { id: 'r-1', status: 'completed', auto: true },
+      { id: 'r-2', status: 'completed', auto: true },
+      { id: 'r-3', status: 'delayed', auto: false },
+      { id: 'r-4', status: 'completed', auto: false },
+      { id: 'r-5', status: 'pending', auto: false },
+    ]);
+
+    // 4. Explicit manual 'ongoing' is preserved and prioritized by selectActiveRundownItem even outside its clock window
+    const withManualOngoing: RundownItemRow[] = [
+      ...baseItems.slice(0, 4),
+      {
+        ...baseItems[4]!,
+        status: 'ongoing',
+      },
+    ];
+    const manualOverrideResolved = resolveEffectiveRundownItems(
+      withManualOngoing,
+      eventDate,
+      new Date('2026-12-12T05:10:00Z'), // 12:10 WIB (inside r-1's window, but r-5 is manually ongoing)
+    );
+    expect(manualOverrideResolved[4]).toMatchObject({
+      id: 'r-5',
+      status: 'ongoing',
+      rawStatus: 'ongoing',
+      isAutoTimed: false,
+    });
+    expect(selectActiveRundownItem(manualOverrideResolved)?.item.id).toBe('r-5');
   });
 
   it('filters pools and highlights matching teams across Pools A-F by team name, player name, or slot code', () => {

@@ -55,48 +55,73 @@ export function PlayoffSummaryCard({ playoffResult, teamsById }: PlayoffSummaryC
       </header>
 
       <div className="p-3.5">
-        <p className="text-[11px] leading-relaxed text-ink-muted">
-          {copy.knockout.bestTwoCriteria}
-        </p>
+        <div>
+          <div className="text-[10px] font-bold tracking-wide text-ink-muted uppercase">
+            {copy.knockout.bestTwoCriteriaLabel}
+          </div>
+          <ol className="mt-1.5 flex flex-wrap gap-1.5">
+            {copy.knockout.bestTwoCriteriaSteps.map((step, index) => (
+              <li
+                key={step}
+                className="inline-flex items-center gap-1.5 rounded border border-border-subtle bg-surface-subtle px-2 py-1 text-[11px] font-medium text-ink"
+              >
+                <span className="font-scoreboard inline-flex h-4 w-4 shrink-0 items-center justify-center rounded bg-court-navy text-[10px] font-bold leading-none text-optic-lime">
+                  {index + 1}
+                </span>
+                <span className="leading-none">{step}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
 
         <div className="mt-3 space-y-2">
-          <div className="rounded border border-border-subtle bg-surface-subtle px-3 py-2">
+          <div className="rounded border border-border-subtle bg-surface-subtle px-3 py-2.5">
             <div className="flex items-center justify-between gap-2 text-[11px]">
-              <span className="font-bold text-court-navy">
+              <span className="font-bold leading-none text-court-navy">
                 {copy.knockout.ticketLabels.ticketOne}
               </span>
+              <span className="font-scoreboard-inline inline-flex h-5 shrink-0 items-center justify-center rounded border border-court-navy/20 bg-surface-elevated px-2 text-[10px] font-bold leading-none text-court-navy">
+                {copy.knockout.ticketLabels.ticketOneTarget}
+              </span>
+            </div>
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <span
+                className={`min-w-0 truncate text-xs ${
+                  ticketOneDisplay.isPlaceholder ? 'text-ink-muted' : 'font-bold text-ink'
+                }`}
+              >
+                {ticketOneDisplay.name}
+              </span>
               {ticketOneStats ? (
-                <span className="font-scoreboard rounded bg-court-navy px-1.5 py-0.5 text-[10px] font-bold text-optic-lime">
+                <span className="font-scoreboard inline-flex h-5 shrink-0 items-center justify-center rounded bg-court-navy px-2 text-[10px] font-bold leading-none text-optic-lime">
                   {copy.knockout.scoreDiffLabel} {formatSignedDiff(ticketOneStats.playoffScoreDiff)}
                 </span>
               ) : null}
             </div>
-            <div
-              className={`mt-1 truncate text-xs ${
-                ticketOneDisplay.isPlaceholder ? 'text-ink-muted' : 'font-bold text-ink'
-              }`}
-            >
-              {ticketOneDisplay.name}
-            </div>
           </div>
 
-          <div className="rounded border border-border-subtle bg-surface-subtle px-3 py-2">
+          <div className="rounded border border-border-subtle bg-surface-subtle px-3 py-2.5">
             <div className="flex items-center justify-between gap-2 text-[11px]">
-              <span className="font-bold text-court-navy">
+              <span className="font-bold leading-none text-court-navy">
                 {copy.knockout.ticketLabels.ticketTwo}
               </span>
+              <span className="font-scoreboard-inline inline-flex h-5 shrink-0 items-center justify-center rounded border border-court-navy/20 bg-surface-elevated px-2 text-[10px] font-bold leading-none text-court-navy">
+                {copy.knockout.ticketLabels.ticketTwoTarget}
+              </span>
+            </div>
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <span
+                className={`min-w-0 truncate text-xs ${
+                  ticketTwoDisplay.isPlaceholder ? 'text-ink-muted' : 'font-bold text-ink'
+                }`}
+              >
+                {ticketTwoDisplay.name}
+              </span>
               {ticketTwoStats ? (
-                <span className="font-scoreboard rounded bg-court-navy px-1.5 py-0.5 text-[10px] font-bold text-optic-lime">
+                <span className="font-scoreboard inline-flex h-5 shrink-0 items-center justify-center rounded bg-court-navy px-2 text-[10px] font-bold leading-none text-optic-lime">
                   {copy.knockout.scoreDiffLabel} {formatSignedDiff(ticketTwoStats.playoffScoreDiff)}
                 </span>
               ) : null}
-            </div>
-            <div
-              className={`mt-1 truncate text-xs ${
-                ticketTwoDisplay.isPlaceholder ? 'text-ink-muted' : 'font-bold text-ink'
-              }`}
-            >
-              {ticketTwoDisplay.name}
             </div>
           </div>
         </div>

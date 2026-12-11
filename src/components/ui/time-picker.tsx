@@ -19,7 +19,7 @@ export interface TimePickerProps {
   onChange: (nextTimeHm: string) => void;
   ariaInvalid?: boolean;
   ariaDescribedBy?: string;
-  align?: 'left' | 'right';
+  align?: 'left' | 'right' | 'responsive-right';
 }
 
 export function TimePicker({
@@ -32,6 +32,7 @@ export function TimePicker({
   align = 'left',
 }: TimePickerProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
   const hourListRef = useRef<HTMLDivElement | null>(null);
   const minuteListRef = useRef<HTMLDivElement | null>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -51,6 +52,14 @@ export function TimePicker({
 
     const activeMinBtn = minuteListRef.current?.querySelector<HTMLElement>('[data-active="true"]');
     activeMinBtn?.scrollIntoView({ block: 'nearest' });
+
+    const frameId = window.requestAnimationFrame(() => {
+      popoverRef.current?.scrollIntoView({ block: 'nearest' });
+    });
+
+    return () => {
+      window.cancelAnimationFrame(frameId);
+    };
   }, [isOpen]);
 
   useEffect(() => {
@@ -124,6 +133,7 @@ export function TimePicker({
       <AnimatePresence>
         {isOpen ? (
           <motion.div
+            ref={popoverRef}
             role="dialog"
             aria-label={copy.pickers.selectTime}
             initial={{ opacity: 0, y: -4, scale: 0.98 }}
@@ -131,7 +141,11 @@ export function TimePicker({
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
             className={`absolute top-[calc(100%+6px)] z-50 w-64 rounded-md border border-border bg-surface-elevated p-3 shadow-lg ${
-              align === 'right' ? 'right-0' : 'left-0'
+              align === 'right'
+                ? 'right-0'
+                : align === 'responsive-right'
+                  ? 'left-0 sm:left-auto sm:right-0'
+                  : 'left-0'
             }`}
           >
             {/* Active Readout & 1-Minute Fine Stepper */}
