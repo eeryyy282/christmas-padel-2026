@@ -11,7 +11,8 @@ export const upsertPoolSchema = z.object({
   sort_order: z
     .number()
     .int(copy.validation.nonNegativeInteger)
-    .min(0, copy.validation.nonNegativeInteger),
+    .min(0, copy.validation.nonNegativeInteger)
+    .optional(),
 });
 
 export const deletePoolSchema = z.object({
@@ -19,5 +20,11 @@ export const deletePoolSchema = z.object({
   force: z.boolean().default(false),
 });
 
+export const deletePoolActionSchema = z.object({
+  poolId: z.string().uuid(copy.validation.invalidUuid),
+  force: z.boolean().optional().default(false),
+});
+
 export type UpsertPoolInput = z.infer<typeof upsertPoolSchema>;
 export type DeletePoolInput = z.infer<typeof deletePoolSchema>;
+export type DeletePoolActionInput = z.infer<typeof deletePoolActionSchema>;

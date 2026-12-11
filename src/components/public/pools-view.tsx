@@ -669,7 +669,7 @@ export function PoolsView() {
         </div>
       ) : (
         /* Symmetrical 1-col mobile -> 2x2 md+ grid for 4 Pools (supports additional pools cleanly) */
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-2">
           {searchResult.filteredPools.map((poolData) => (
             <PoolCard
               key={poolData.pool.id}

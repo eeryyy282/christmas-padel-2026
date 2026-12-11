@@ -58,6 +58,12 @@ export const deleteTeamSchema = z.object({
   confirm_reset: z.boolean().default(false),
 });
 
+export const deleteTeamActionSchema = z.object({
+  teamId: z.string().uuid(copy.validation.invalidUuid),
+  force: z.boolean().optional().default(false),
+});
+
 export type UpsertTeamInput = z.infer<typeof upsertTeamSchema>;
 export type UpdateTeamManualStandingsInput = z.infer<typeof updateTeamManualStandingsSchema>;
 export type DeleteTeamInput = z.infer<typeof deleteTeamSchema>;
+export type DeleteTeamActionInput = z.infer<typeof deleteTeamActionSchema>;

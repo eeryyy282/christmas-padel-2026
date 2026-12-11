@@ -6,6 +6,7 @@ import type {
   TeamRow,
   TournamentRow,
 } from '@/lib/supabase/types';
+import { comparePoolsByCode } from '@/lib/tournament-engine';
 
 export type AppSupabaseClient = ReturnType<typeof createBrowserSupabaseClient>;
 
@@ -54,7 +55,8 @@ export async function loadTournamentRelations(
       .from('pools')
       .select(POOL_COLUMNS)
       .eq('tournament_id', tournament.id)
-      .order('sort_order', { ascending: true }),
+      .order('sort_order', { ascending: true })
+      .order('code', { ascending: true }),
     supabase
       .from('teams')
       .select(TEAM_COLUMNS)
@@ -92,7 +94,7 @@ export async function loadTournamentRelations(
     snapshot: {
       tournament,
       rundownItems: rundownRes.data ?? [],
-      pools: poolsRes.data ?? [],
+      pools: [...(poolsRes.data ?? [])].sort(comparePoolsByCode),
       teams: teamsRes.data ?? [],
       matches: matchesRes.data ?? [],
       fetchedAt: new Date().toISOString(),

@@ -234,7 +234,7 @@ describe('Admin Server Actions — Adversarial Authorization & Chronological Run
     createServerSupabaseClientMock.mockResolvedValue({
       auth: {
         getUser: vi.fn().mockResolvedValue({
-          data: { user: { id: ADMIN_USER_ID, email: 'admin@padelreserve.id' } },
+          data: { user: { id: ADMIN_USER_ID, email: 'admin@example.com' } },
           error: null,
         }),
       },
@@ -343,7 +343,7 @@ describe('Admin Server Actions — Adversarial Authorization & Chronological Run
     createServerSupabaseClientMock.mockResolvedValue({
       auth: {
         getUser: vi.fn().mockResolvedValue({
-          data: { user: { id: ADMIN_USER_ID, email: 'admin@padelreserve.id' } },
+          data: { user: { id: ADMIN_USER_ID, email: 'admin@example.com' } },
           error: null,
         }),
       },
@@ -484,7 +484,7 @@ describe('Admin Server Actions — Adversarial Authorization & Chronological Run
     createServerSupabaseClientMock.mockResolvedValue({
       auth: {
         getUser: vi.fn().mockResolvedValue({
-          data: { user: { id: ADMIN_USER_ID, email: 'admin@padelreserve.id' } },
+          data: { user: { id: ADMIN_USER_ID, email: 'admin@example.com' } },
           error: null,
         }),
       },
@@ -626,7 +626,7 @@ describe('Admin Server Actions — Adversarial Authorization & Chronological Run
     createServerSupabaseClientMock.mockResolvedValue({
       auth: {
         getUser: vi.fn().mockResolvedValue({
-          data: { user: { id: ADMIN_USER_ID, email: 'admin@padelreserve.id' } },
+          data: { user: { id: ADMIN_USER_ID, email: 'admin@example.com' } },
           error: null,
         }),
       },

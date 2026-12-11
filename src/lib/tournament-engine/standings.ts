@@ -583,12 +583,28 @@ export function poolHasStandingActivity(pool: PoolWithStandings): boolean {
   return pool.standings.some((entry) => entry.played > 0 || entry.isManualOverride);
 }
 
+const POOL_CODE_COLLATOR = new Intl.Collator('en', {
+  numeric: true,
+  sensitivity: 'base',
+});
+
+export function comparePoolsByCode(
+  a: Pick<PoolRow, 'code' | 'id'>,
+  b: Pick<PoolRow, 'code' | 'id'>,
+): number {
+  const codeCmp = POOL_CODE_COLLATOR.compare(a.code.trim(), b.code.trim());
+  if (codeCmp !== 0) {
+    return codeCmp;
+  }
+  return a.id.localeCompare(b.id);
+}
+
 export function computeAllPoolStandings(
   pools: readonly PoolRow[],
   teams: readonly TeamRow[],
   groupMatches: readonly MatchRow[],
 ): PoolWithStandings[] {
-  const sortedPools = [...pools].sort((a, b) => a.sort_order - b.sort_order);
+  const sortedPools = [...pools].sort(comparePoolsByCode);
 
   return sortedPools.map((pool) => {
     const poolTeams = teams.filter((team) => team.pool_id === pool.id);

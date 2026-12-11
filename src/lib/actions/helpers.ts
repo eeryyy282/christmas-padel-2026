@@ -42,6 +42,29 @@ export function computeDurationFromTimes(startTime: string, endTime: string): nu
   return Math.max(0, endMinutes - startMinutes);
 }
 
+export function logAdminActionError(
+  action: string,
+  stage: string,
+  userId: string,
+  detail: unknown,
+  extra: Record<string, unknown> = {},
+): void {
+  const source = detail as { code?: unknown; message?: unknown } | null | undefined;
+  console.error('[ADMIN_ACTION_ERROR]', {
+    action,
+    stage,
+    userId,
+    ...extra,
+    code: typeof source?.code === 'string' ? source.code : undefined,
+    detail:
+      detail instanceof Error
+        ? detail.message
+        : typeof source?.message === 'string'
+          ? source.message
+          : String(detail),
+  });
+}
+
 export async function verifyAdminOrFailure(
   actionName: string,
 ): Promise<{ ok: true; admin: AdminSessionContext } | { ok: false; error: string }> {

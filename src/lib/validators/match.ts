@@ -78,8 +78,67 @@ export const overrideMatchSlotSchema = z
     }
   });
 
+export const generatePoolRoundRobinSchema = z.object({
+  tournamentId: z.string().uuid(copy.validation.invalidUuid),
+  poolId: z.string().uuid(copy.validation.invalidUuid),
+});
+
+export const deletePoolMatchesSchema = z.object({
+  tournamentId: z.string().uuid(copy.validation.invalidUuid),
+  poolId: z.string().uuid(copy.validation.invalidUuid),
+  force: z.boolean().optional().default(false),
+});
+
+export const saveMatchScoreActionSchema = z.object({
+  matchId: z.string().uuid(copy.validation.invalidUuid),
+  scoreA: nonNegativeScoreSchema.nullable(),
+  scoreB: nonNegativeScoreSchema.nullable(),
+  status: matchStatusSchema,
+  courtName: z.string().trim().max(60, copy.validation.courtNameTooLong).nullable().optional(),
+  winnerTeamId: z.string().uuid(copy.validation.invalidUuid).nullable().optional(),
+  confirmResetDownstream: z.boolean().optional().default(false),
+});
+
+export const syncQualifiersToBracketSchema = z.object({
+  tournamentId: z.string().uuid(copy.validation.invalidUuid),
+  overwriteLocked: z.boolean().optional().default(false),
+});
+
+export const overrideMatchSlotActionSchema = z
+  .object({
+    matchId: z.string().uuid(copy.validation.invalidUuid),
+    teamAId: z.string().uuid(copy.validation.invalidUuid).nullable().optional(),
+    teamBId: z.string().uuid(copy.validation.invalidUuid).nullable().optional(),
+    winnerTeamId: z.string().uuid(copy.validation.invalidUuid).nullable().optional(),
+    isManualOverride: z.boolean(),
+    overrideReason: z.string().trim().nullable().optional(),
+    confirmResetDownstream: z.boolean().optional().default(false),
+  })
+  .superRefine((data, ctx) => {
+    if (data.isManualOverride && !data.overrideReason) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['overrideReason'],
+        message: copy.validation.overrideReasonRequired,
+      });
+    }
+
+    if (data.teamAId && data.teamBId && data.teamAId === data.teamBId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['teamBId'],
+        message: copy.validation.sameTeamNotAllowed,
+      });
+    }
+  });
+
 export type MatchStageInput = z.infer<typeof matchStageSchema>;
 export type MatchStatusInput = z.infer<typeof matchStatusSchema>;
 export type SaveMatchScoreInput = z.infer<typeof saveMatchScoreSchema>;
 export type SyncQualifiersInput = z.infer<typeof syncQualifiersSchema>;
 export type OverrideMatchSlotInput = z.infer<typeof overrideMatchSlotSchema>;
+export type GeneratePoolRoundRobinInput = z.infer<typeof generatePoolRoundRobinSchema>;
+export type DeletePoolMatchesInput = z.infer<typeof deletePoolMatchesSchema>;
+export type SaveMatchScoreActionInput = z.infer<typeof saveMatchScoreActionSchema>;
+export type SyncQualifiersToBracketInput = z.infer<typeof syncQualifiersToBracketSchema>;
+export type OverrideMatchSlotActionInput = z.infer<typeof overrideMatchSlotActionSchema>;

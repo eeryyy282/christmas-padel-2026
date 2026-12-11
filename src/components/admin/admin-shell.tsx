@@ -32,6 +32,8 @@ import { parseAdminTabParam, type AdminTabKey } from '@/lib/public-helpers';
 import type { TournamentSnapshotResult } from '@/lib/queries/tournament-shared';
 import type { AdminSessionContext } from '@/lib/supabase/server';
 import { EventSettingsForm } from './event-settings-form';
+import { KnockoutManager } from './knockout-manager';
+import { PoolsTeamsManager } from './pools-teams-manager';
 import { RundownManager } from './rundown-manager';
 
 interface AdminTabDefinition {
@@ -309,43 +311,9 @@ export function AdminShell({ session, snapshotResult, initialTab }: AdminShellPr
                 />
               ) : null}
 
-              {activeTab === 'pools' ? (
-                <section className="overflow-hidden rounded-md border border-border bg-surface-elevated">
-                  <div className="bg-court-navy px-4 py-3 text-xs font-bold text-white">
-                    {copy.admin.nav.poolsAndTeams}
-                  </div>
-                  <div className="flex items-start gap-3.5 p-6">
-                    <PadelRacketEmblem variant="light" className="h-9 w-9" />
-                    <div>
-                      <h2 className="text-base font-bold text-ink">
-                        {copy.admin.placeholders.poolsTitle}
-                      </h2>
-                      <p className="mt-1 text-sm text-ink-muted">
-                        {copy.admin.placeholders.poolsDescription}
-                      </p>
-                    </div>
-                  </div>
-                </section>
-              ) : null}
+              {activeTab === 'pools' ? <PoolsTeamsManager snapshot={snapshot} /> : null}
 
-              {activeTab === 'knockout' ? (
-                <section className="overflow-hidden rounded-md border border-border bg-surface-elevated">
-                  <div className="bg-court-navy px-4 py-3 text-xs font-bold text-white">
-                    {copy.admin.nav.knockout}
-                  </div>
-                  <div className="flex items-start gap-3.5 p-6">
-                    <PadelRacketEmblem variant="light" className="h-9 w-9" />
-                    <div>
-                      <h2 className="text-base font-bold text-ink">
-                        {copy.admin.placeholders.knockoutTitle}
-                      </h2>
-                      <p className="mt-1 text-sm text-ink-muted">
-                        {copy.admin.placeholders.knockoutDescription}
-                      </p>
-                    </div>
-                  </div>
-                </section>
-              ) : null}
+              {activeTab === 'knockout' ? <KnockoutManager snapshot={snapshot} /> : null}
 
               {activeTab === 'settings' ? (
                 <EventSettingsForm tournament={snapshot.tournament} />

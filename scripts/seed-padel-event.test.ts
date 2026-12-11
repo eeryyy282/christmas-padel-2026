@@ -16,7 +16,9 @@ describe('seed-padel-event deterministic dataset — Christmas Mini Tournament P
     expect(TOURNAMENT_SEED.venue).toBe('Padel Reserve');
     expect(TOURNAMENT_SEED.event_date).toBe('2026-12-12');
     expect(TOURNAMENT_SEED.time_range_label).toBe('12.00 - 18.00 WIB');
-    expect(TOURNAMENT_SEED.format_label).toBe('Ladies Beginner · 4 Pool Round Robin + Knockout');
+    expect(TOURNAMENT_SEED.format_label).toBe(
+      'Ladies Beginner · 4 Pool Round Robin + Knockout (4 Court)',
+    );
     expect(TOURNAMENT_SEED.court_count).toBe(4);
 
     expect(DEFAULT_RULES_CONFIG).toMatchObject({
@@ -31,10 +33,13 @@ describe('seed-padel-event deterministic dataset — Christmas Mini Tournament P
     expect(DEFAULT_RULES_CONFIG.announcement?.arrivalMinutes).toBe(45);
   });
 
-  it('contains contiguous 24-hour WIB rundown items spanning 12:00 to 18:00 without Play-Off rows', () => {
-    expect(RUNDOWN_SEEDS.length).toBeGreaterThanOrEqual(8);
+  it('contains exact 9 contiguous 24-hour WIB rundown items totaling 360 minutes (12:00 to 18:00) without legacy artifacts', () => {
+    expect(RUNDOWN_SEEDS).toHaveLength(9);
     expect(RUNDOWN_SEEDS[0]?.start_time).toBe('12:00');
     expect(RUNDOWN_SEEDS[RUNDOWN_SEEDS.length - 1]?.end_time).toBe('18:00');
+
+    const totalMinutes = RUNDOWN_SEEDS.reduce((sum, item) => sum + item.duration_minutes, 0);
+    expect(totalMinutes).toBe(360);
 
     for (let index = 0; index < RUNDOWN_SEEDS.length; index += 1) {
       const current = RUNDOWN_SEEDS[index];
@@ -42,6 +47,9 @@ describe('seed-padel-event deterministic dataset — Christmas Mini Tournament P
       expect(current?.sort_order).toBe(index + 1);
       expect(current?.duration_minutes).toBeGreaterThan(0);
       expect(current?.title.toLowerCase()).not.toContain('play-off');
+      expect(current?.title.toLowerCase()).not.toContain('bright gas');
+      expect(current?.details.toLowerCase()).not.toContain('bright gas');
+      expect(current?.details.toLowerCase()).not.toContain('3 court');
 
       if (index > 0) {
         const previous = RUNDOWN_SEEDS[index - 1];
@@ -70,12 +78,29 @@ describe('seed-padel-event deterministic dataset — Christmas Mini Tournament P
 
     expect(KNOCKOUT_MATCH_SEEDS[0]).toMatchObject({
       match_code: 'QF-1',
+      court_name: 'Court 1',
       race_to: 4,
       team_a_placeholder: 'Juara Pool A',
       team_b_placeholder: 'Runner-Up Pool B',
     });
+    expect(KNOCKOUT_MATCH_SEEDS[4]).toMatchObject({
+      match_code: 'SF-1',
+      court_name: 'Court 2',
+      race_to: 4,
+    });
+    expect(KNOCKOUT_MATCH_SEEDS[5]).toMatchObject({
+      match_code: 'SF-2',
+      court_name: 'Court 3',
+      race_to: 4,
+    });
+    expect(KNOCKOUT_MATCH_SEEDS[6]).toMatchObject({
+      match_code: '3RD',
+      court_name: 'Court 2',
+      race_to: 4,
+    });
     expect(KNOCKOUT_MATCH_SEEDS[7]).toMatchObject({
       match_code: 'FINAL',
+      court_name: 'Court 2',
       race_to: 6,
       team_a_placeholder: 'Pemenang SF-1',
       team_b_placeholder: 'Pemenang SF-2',
