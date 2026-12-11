@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { MatchRow, PoolRow, RundownItemRow, TeamRow } from '@/lib/supabase/types';
 import { computeAllPoolStandings, resolveBracketState } from '@/lib/tournament-engine';
 import {
+  buildAdminTabUrl,
   buildTabUrl,
   buildTeamSlotBadge,
   buildTeamsByIdMap,
   classifyRundownPhase,
   compareRundownItemsChronologically,
   DEFAULT_RULES_ANNOUNCEMENT,
+  extractMatchNumber,
   filterPoolsByTeamSearch,
   filterRundownItems,
   formatGamePercentage,
@@ -19,6 +21,7 @@ import {
   getPoolMatchesSummary,
   groupKnockoutMatchesByStage,
   parseAdminTabParam,
+  parsePoolParam,
   parseRulesConfig,
   parseTabParam,
   resolveEffectiveRundownItems,
@@ -310,6 +313,31 @@ describe('public view helpers', () => {
       '/admin?tab=knockout&pool=A#top',
     );
     expect(buildTabUrl('', 'foo=1&bar=2', 'rules')).toBe('/?foo=1&bar=2&tab=rules');
+  });
+
+  it('builds admin tab URLs with ?tab=scores pool filtering and cleans up pool param on other tabs', () => {
+    expect(buildAdminTabUrl('/admin', '?tab=pools', 'scores', { poolId: 'pool-a' })).toBe(
+      '/admin?tab=scores&pool=pool-a',
+    );
+    expect(buildAdminTabUrl('/admin', '?tab=scores&pool=pool-a', 'pools')).toBe('/admin?tab=pools');
+    expect(
+      buildAdminTabUrl('/admin', '?tab=scores&pool=pool-a&view=compact', 'scores', {
+        poolId: null,
+        hash: '#list',
+      }),
+    ).toBe('/admin?tab=scores&view=compact#list');
+    expect(buildAdminTabUrl('/admin', '?tab=scores&pool=pool-b', 'knockout')).toBe(
+      '/admin?tab=knockout',
+    );
+
+    expect(parsePoolParam('pool-a')).toBe('pool-a');
+    expect(parsePoolParam(['  pool-b  ', 'pool-c'])).toBe('pool-b');
+    expect(parsePoolParam('   ')).toBeNull();
+    expect(parsePoolParam(undefined)).toBeNull();
+
+    expect(extractMatchNumber('GRP-A-3', 1)).toBe(3);
+    expect(extractMatchNumber('GRP-D-10', 2)).toBe(10);
+    expect(extractMatchNumber('FINAL', 7)).toBe(7);
   });
 
   it('deduplicates identical team and player names while keeping distinct team nicknames', () => {

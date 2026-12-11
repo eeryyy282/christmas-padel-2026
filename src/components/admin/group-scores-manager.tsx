@@ -6,6 +6,7 @@ import { useCallback, useEffect, useId, useMemo, useState, useTransition } from 
 import { formatMessage } from '@/i18n/format';
 import { id as copy } from '@/i18n/id';
 import { deletePoolMatchesAction, generatePoolRoundRobinAction } from '@/lib/actions/matches';
+import { extractMatchNumber } from '@/lib/public-helpers';
 import type { TournamentSnapshot } from '@/lib/queries/tournament-shared';
 import type { MatchRow, PoolRow, TeamRow } from '@/lib/supabase/types';
 import { comparePoolsByCode } from '@/lib/tournament-engine';
@@ -23,6 +24,7 @@ import { InlineFeedback, type FeedbackState } from './scoreboard-controls';
 interface GroupScoresManagerProps {
   snapshot: TournamentSnapshot;
   initialPoolId?: string | null;
+  onPoolFilterChange?: (poolId: string | null) => void;
 }
 
 type ScoreStatusFilter = 'all' | 'pending' | 'completed';
@@ -40,7 +42,11 @@ function isMatchFinished(match: MatchRow): boolean {
   return match.status === 'completed' || match.status === 'walkover';
 }
 
-export function GroupScoresManager({ snapshot, initialPoolId = null }: GroupScoresManagerProps) {
+export function GroupScoresManager({
+  snapshot,
+  initialPoolId = null,
+  onPoolFilterChange,
+}: GroupScoresManagerProps) {
   const router = useRouter();
   const baseId = useId();
   const { notify } = useAdminToast();
@@ -66,10 +72,13 @@ export function GroupScoresManager({ snapshot, initialPoolId = null }: GroupScor
   const [isDeleting, startDelete] = useTransition();
 
   useEffect(() => {
-    if (initialPoolId) {
-      setPoolFilter(initialPoolId);
-    }
+    setPoolFilter(initialPoolId ?? FILTER_ALL);
   }, [initialPoolId]);
+
+  const handleSelectPoolFilter = (nextFilter: string) => {
+    setPoolFilter(nextFilter);
+    onPoolFilterChange?.(nextFilter === FILTER_ALL ? null : nextFilter);
+  };
 
   const sortedPools = useMemo(() => [...pools].sort(comparePoolsByCode), [pools]);
   const teamsById = useMemo(() => new Map(teams.map((team) => [team.id, team])), [teams]);
@@ -219,7 +228,7 @@ export function GroupScoresManager({ snapshot, initialPoolId = null }: GroupScor
           <button
             type="button"
             aria-pressed={activePoolFilter === FILTER_ALL}
-            onClick={() => setPoolFilter(FILTER_ALL)}
+            onClick={() => handleSelectPoolFilter(FILTER_ALL)}
             className={`inline-flex min-h-[44px] items-center gap-2 rounded border px-3.5 text-xs font-bold transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-court-blue ${
               activePoolFilter === FILTER_ALL
                 ? 'border-court-navy bg-court-navy text-optic-lime'
@@ -248,7 +257,7 @@ export function GroupScoresManager({ snapshot, initialPoolId = null }: GroupScor
                 key={pool.id}
                 type="button"
                 aria-pressed={isActive}
-                onClick={() => setPoolFilter(pool.id)}
+                onClick={() => handleSelectPoolFilter(pool.id)}
                 className={`inline-flex min-h-[44px] items-center gap-2 rounded border px-3.5 text-xs font-bold transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-court-blue ${
                   isActive
                     ? 'border-court-navy bg-court-navy text-optic-lime'
@@ -415,12 +424,14 @@ export function GroupScoresManager({ snapshot, initialPoolId = null }: GroupScor
                     </p>
                   ) : (
                     <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                      {filteredMatches.map((match) => (
+                      {filteredMatches.map((match, idx) => (
                         <GroupFixtureRow
                           key={match.id}
                           match={match}
                           teamsById={teamsById}
                           onSaved={handleMatchSaved}
+                          matchNumber={extractMatchNumber(match.match_code, idx + 1)}
+                          poolName={pool.name}
                         />
                       ))}
                     </ul>

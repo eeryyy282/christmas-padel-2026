@@ -28,7 +28,12 @@ import {
 import { PadelRacketEmblem } from '@/components/ui/padel-illustrations';
 import { id as copy } from '@/i18n/id';
 import { signOutAdminAction } from '@/lib/actions/auth';
-import { buildTabUrl, parseAdminTabParam, type AdminTabKey } from '@/lib/public-helpers';
+import {
+  buildAdminTabUrl,
+  parseAdminTabParam,
+  parsePoolParam,
+  type AdminTabKey,
+} from '@/lib/public-helpers';
 import type { TournamentSnapshotResult } from '@/lib/queries/tournament-shared';
 import type { AdminSessionContext } from '@/lib/supabase/server';
 import { AdminToastProvider } from './admin-toast';
@@ -56,6 +61,7 @@ interface AdminShellProps {
   session: AdminSessionContext;
   snapshotResult: TournamentSnapshotResult;
   initialTab: AdminTabKey;
+  initialPoolId?: string | null;
 }
 
 function isPointOutsideElement(element: HTMLElement, clientX: number, clientY: number) {
@@ -63,10 +69,17 @@ function isPointOutsideElement(element: HTMLElement, clientX: number, clientY: n
   return clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom;
 }
 
-export function AdminShell({ session, snapshotResult, initialTab }: AdminShellProps) {
+export function AdminShell({
+  session,
+  snapshotResult,
+  initialTab,
+  initialPoolId = null,
+}: AdminShellProps) {
   const dialogBaseId = useId();
   const [activeTab, setActiveTab] = useState<AdminTabKey>(initialTab);
-  const [selectedScorePoolId, setSelectedScorePoolId] = useState<string | null>(null);
+  const [selectedScorePoolId, setSelectedScorePoolId] = useState<string | null>(initialPoolId);
+  const activeTabRef = useRef<AdminTabKey>(initialTab);
+  const selectedPoolRef = useRef<string | null>(initialPoolId);
   const [isLoggingOut, startLogoutTransition] = useTransition();
   const tablistRef = useRef<HTMLDivElement | null>(null);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -74,6 +87,9 @@ export function AdminShell({ session, snapshotResult, initialTab }: AdminShellPr
   const logoutShellRef = useRef<HTMLDivElement | null>(null);
   const cancelLogoutButtonRef = useRef<HTMLButtonElement | null>(null);
   const backdropPointerDownRef = useRef(false);
+
+  activeTabRef.current = activeTab;
+  selectedPoolRef.current = selectedScorePoolId;
 
   const openLogoutModal = useCallback(() => {
     backdropPointerDownRef.current = false;
@@ -133,21 +149,7 @@ export function AdminShell({ session, snapshotResult, initialTab }: AdminShellPr
     });
   }, [isLoggingOut]);
 
-  useEffect(() => {
-    const handlePopState = () => {
-      const params = new URLSearchParams(window.location.search);
-      setActiveTab(parseAdminTabParam(params.get('tab')));
-    };
-
-    window.addEventListener('popstate', handlePopState);
-    return () => {
-      window.removeEventListener('popstate', handlePopState);
-    };
-  }, []);
-
-  const handleSelectTab = useCallback((nextTab: AdminTabKey, index: number) => {
-    setActiveTab(nextTab);
-
+  const scrollTabIntoView = useCallback((index: number) => {
     const tablist = tablistRef.current;
     const tabEl = tabRefs.current[index];
     if (tablist && tabEl) {
@@ -159,14 +161,75 @@ export function AdminShell({ session, snapshotResult, initialTab }: AdminShellPr
         tablist.scrollTo({ left: tabRight - tablist.clientWidth, behavior: 'smooth' });
       }
     }
+  }, []);
 
-    if (typeof window !== 'undefined') {
-      const nextUrl = buildTabUrl(
-        window.location.pathname,
-        window.location.search,
-        nextTab,
-        window.location.hash,
-      );
+  useEffect(() => {
+    const handlePopState = () => {
+      const params = new URLSearchParams(window.location.search);
+      const nextTab = parseAdminTabParam(params.get('tab'));
+      const nextPool = nextTab === 'scores' ? parsePoolParam(params.get('pool')) : null;
+      activeTabRef.current = nextTab;
+      selectedPoolRef.current = nextPool;
+      setActiveTab(nextTab);
+      setSelectedScorePoolId(nextPool);
+      const tabIdx = ADMIN_TABS.findIndex((tab) => tab.key === nextTab);
+      if (tabIdx >= 0) {
+        scrollTabIntoView(tabIdx);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, [scrollTabIntoView]);
+
+  const handleSelectTab = useCallback(
+    (nextTab: AdminTabKey, index: number, options?: { poolId?: string | null }) => {
+      const previousTab = activeTabRef.current;
+      const previousPool = selectedPoolRef.current;
+      const nextPool =
+        nextTab === 'scores'
+          ? options?.poolId !== undefined
+            ? options.poolId
+            : previousPool
+          : null;
+
+      activeTabRef.current = nextTab;
+      selectedPoolRef.current = nextPool;
+      setActiveTab(nextTab);
+      setSelectedScorePoolId(nextPool);
+      scrollTabIntoView(index);
+
+      if (typeof window !== 'undefined') {
+        const nextUrl = buildAdminTabUrl(
+          window.location.pathname,
+          window.location.search,
+          nextTab,
+          {
+            poolId: nextTab === 'scores' ? nextPool : null,
+            hash: window.location.hash,
+          },
+        );
+        const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+        const isStateChange = nextTab !== previousTab || nextPool !== previousPool;
+        if (isStateChange && currentUrl !== nextUrl) {
+          window.history.pushState(null, '', nextUrl);
+        }
+      }
+    },
+    [scrollTabIntoView],
+  );
+
+  const handlePoolFilterChange = useCallback((poolId: string | null) => {
+    selectedPoolRef.current = poolId;
+    setSelectedScorePoolId(poolId);
+
+    if (typeof window !== 'undefined' && activeTabRef.current === 'scores') {
+      const nextUrl = buildAdminTabUrl(window.location.pathname, window.location.search, 'scores', {
+        poolId,
+        hash: window.location.hash,
+      });
       const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
       if (currentUrl !== nextUrl) {
         window.history.replaceState(null, '', nextUrl);
@@ -196,9 +259,8 @@ export function AdminShell({ session, snapshotResult, initialTab }: AdminShellPr
 
   const handleOpenPoolScores = useCallback(
     (poolId: string) => {
-      setSelectedScorePoolId(poolId);
       const scoresTabIndex = ADMIN_TABS.findIndex((tab) => tab.key === 'scores');
-      handleSelectTab('scores', scoresTabIndex >= 0 ? scoresTabIndex : 2);
+      handleSelectTab('scores', scoresTabIndex >= 0 ? scoresTabIndex : 2, { poolId });
     },
     [handleSelectTab],
   );
@@ -362,7 +424,11 @@ export function AdminShell({ session, snapshotResult, initialTab }: AdminShellPr
               ) : null}
 
               {activeTab === 'scores' ? (
-                <GroupScoresManager snapshot={snapshot} initialPoolId={selectedScorePoolId} />
+                <GroupScoresManager
+                  snapshot={snapshot}
+                  initialPoolId={selectedScorePoolId}
+                  onPoolFilterChange={handlePoolFilterChange}
+                />
               ) : null}
 
               {activeTab === 'knockout' ? <KnockoutManager snapshot={snapshot} /> : null}

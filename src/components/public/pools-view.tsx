@@ -1,15 +1,17 @@
 'use client';
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronDown, Info, MapPin, Search, X } from 'lucide-react';
+import { CheckCircle2, ChevronDown, Info, Search, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PadelRacketEmblem } from '@/components/ui/padel-illustrations';
 import { useFloatingPopover } from '@/components/ui/use-floating-popover';
+import { formatMessage } from '@/i18n/format';
 import { id as copy } from '@/i18n/id';
 import {
   buildTeamSlotBadge,
   buildTeamsByIdMap,
+  extractMatchNumber,
   filterPoolsByTeamSearch,
   formatGamePercentage,
   getPoolMatchesSummary,
@@ -20,22 +22,29 @@ import type { MatchStatus, TeamRow } from '@/lib/supabase/types';
 import { poolHasStandingActivity, type PoolWithStandings } from '@/lib/tournament-engine';
 import { useTournament } from './tournament-provider';
 
-const MATCH_STATUS_META: Record<MatchStatus, { label: string; className: string }> = {
+const MATCH_STATUS_META: Record<
+  MatchStatus,
+  { label: string; className: string; accentBorderClass: string }
+> = {
   scheduled: {
     label: copy.knockout.matchStatus.scheduled,
-    className: 'bg-surface-muted font-medium text-ink-muted',
+    className: 'border border-border bg-surface-elevated font-medium text-ink-muted',
+    accentBorderClass: 'border-l-[#D6D0C4]',
   },
   ongoing: {
     label: copy.knockout.matchStatus.ongoing,
     className: 'bg-champagne font-bold text-pine',
+    accentBorderClass: 'border-l-champagne',
   },
   completed: {
     label: copy.knockout.matchStatus.completed,
     className: 'border border-emerald-200 bg-emerald-50 font-semibold text-pine',
+    accentBorderClass: 'border-l-pine',
   },
   walkover: {
     label: copy.knockout.matchStatus.walkover,
     className: 'border border-berry-border bg-berry-tint font-semibold text-berry',
+    accentBorderClass: 'border-l-berry',
   },
 };
 
@@ -408,8 +417,8 @@ function PoolCard({
                     <span>{copy.pools.matchesEmpty}</span>
                   </div>
                 ) : (
-                  <ul className="space-y-2">
-                    {matches.matches.map((match) => {
+                  <ul className="space-y-2.5">
+                    {matches.matches.map((match, matchIndex) => {
                       const teamA = resolveMatchTeamDisplay(
                         match.team_a_id,
                         match.team_a_placeholder,
@@ -428,87 +437,135 @@ function PoolCard({
                         match.winner_team_id !== null && match.winner_team_id === match.team_a_id;
                       const bWon =
                         match.winner_team_id !== null && match.winner_team_id === match.team_b_id;
+                      const matchNum = extractMatchNumber(match.match_code, matchIndex + 1);
 
                       return (
                         <li
                           key={match.id}
-                          className="rounded border border-border-subtle bg-surface-subtle px-2.5 py-2"
+                          className={`overflow-hidden rounded-md border border-border border-l-[3px] bg-surface-elevated transition-colors duration-150 hover:border-pine/45 ${statusMeta.accentBorderClass}`}
                         >
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
+                          {/* Compact Mini Broadcast Header Bar */}
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-surface-subtle px-3 py-1.5">
                             <div className="flex min-w-0 items-center gap-1.5">
-                              <span className="font-scoreboard-inline font-semibold text-ink">
+                              <span className="font-scoreboard inline-flex shrink-0 items-center rounded bg-pine px-2 py-0.5 text-[10px] font-bold tracking-wide text-champagne">
+                                {formatMessage(copy.pools.matchNumberLabel, { n: matchNum })}
+                              </span>
+                              <span className="font-scoreboard truncate text-[11px] font-semibold text-ink-muted">
                                 {match.match_code}
                               </span>
-                              {match.court_name ? (
-                                <span className="inline-flex items-center gap-1 rounded bg-surface-elevated px-1.5 py-0.5 text-[10px] font-medium text-ink-muted">
-                                  <MapPin aria-hidden="true" className="h-2.5 w-2.5" />
-                                  <span>{match.court_name}</span>
-                                </span>
-                              ) : null}
                             </div>
 
                             <span
-                              className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] ${statusMeta.className}`}
+                              className={`inline-flex shrink-0 items-center gap-1.5 rounded px-2 py-0.5 text-[10px] leading-snug ${statusMeta.className}`}
                             >
-                              {statusMeta.label}
+                              {match.status === 'ongoing' ? (
+                                <span className="relative flex h-1.5 w-1.5">
+                                  <span
+                                    aria-hidden="true"
+                                    className="animate-live-radar absolute inline-flex h-full w-full rounded-full bg-pine"
+                                  />
+                                  <span
+                                    aria-hidden="true"
+                                    className="relative inline-flex h-1.5 w-1.5 rounded-full bg-pine"
+                                  />
+                                </span>
+                              ) : null}
+                              <span>{statusMeta.label}</span>
                             </span>
                           </div>
 
-                          {/* Mini Scoreboard Strip */}
-                          <div className="mt-1.5 grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-xs">
-                            <span
-                              className={`truncate ${
-                                aWon
-                                  ? 'font-bold text-ink'
-                                  : teamA.isPlaceholder
-                                    ? 'text-ink-muted'
-                                    : 'font-medium text-ink'
-                              }`}
-                            >
-                              {teamA.name}
-                            </span>
+                          {/* Symmetric 3-Column Mini Broadcast Scoreboard Body */}
+                          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-3 py-2.5 sm:gap-3">
+                            <div className="min-w-0">
+                              <div className="flex items-start gap-1">
+                                {aWon ? (
+                                  <CheckCircle2
+                                    aria-hidden="true"
+                                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-pine"
+                                  />
+                                ) : null}
+                                <span
+                                  className={`break-words text-xs leading-snug ${
+                                    aWon
+                                      ? 'font-bold text-pine'
+                                      : teamA.isPlaceholder
+                                        ? 'text-ink-muted'
+                                        : 'font-semibold text-ink'
+                                  }`}
+                                >
+                                  {teamA.name}
+                                </span>
+                              </div>
+                              {teamA.subtitle ? (
+                                <div className="mt-0.5 truncate text-[10px] text-ink-muted">
+                                  {teamA.subtitle}
+                                </div>
+                              ) : null}
+                            </div>
 
                             {hasScores ? (
-                              <span className="inline-flex items-center gap-1">
+                              <span className="inline-flex shrink-0 items-center gap-1 rounded border border-border-subtle bg-surface-subtle px-1.5 py-1">
                                 <span
-                                  className={`font-scoreboard inline-flex h-6 min-w-[1.75rem] items-center justify-center rounded px-1.5 text-xs font-bold leading-none ${
+                                  className={`font-scoreboard inline-flex h-6 min-w-[1.65rem] items-center justify-center rounded px-1.5 text-xs font-bold leading-none ${
                                     aWon
                                       ? 'bg-pine text-champagne'
-                                      : 'border border-border bg-surface-elevated text-ink'
+                                      : 'border border-border-subtle bg-surface-elevated text-ink'
                                   }`}
                                 >
                                   {match.score_a}
                                 </span>
-                                <span aria-hidden="true" className="text-[10px] text-ink-muted">
+                                <span
+                                  aria-hidden="true"
+                                  className="text-[10px] font-bold text-ink-muted"
+                                >
                                   -
                                 </span>
                                 <span
-                                  className={`font-scoreboard inline-flex h-6 min-w-[1.75rem] items-center justify-center rounded px-1.5 text-xs font-bold leading-none ${
+                                  className={`font-scoreboard inline-flex h-6 min-w-[1.65rem] items-center justify-center rounded px-1.5 text-xs font-bold leading-none ${
                                     bWon
                                       ? 'bg-pine text-champagne'
-                                      : 'border border-border bg-surface-elevated text-ink'
+                                      : 'border border-border-subtle bg-surface-elevated text-ink'
                                   }`}
                                 >
                                   {match.score_b}
                                 </span>
                               </span>
+                            ) : match.status === 'walkover' ? (
+                              <span className="font-scoreboard inline-flex h-6 shrink-0 items-center justify-center rounded border border-berry-border bg-berry-tint px-2 text-[11px] font-bold leading-none text-berry">
+                                {copy.knockout.matchStatus.walkover}
+                              </span>
                             ) : (
-                              <span className="font-scoreboard inline-flex h-6 items-center justify-center rounded bg-surface-muted px-2 text-[11px] font-semibold leading-none text-ink-muted">
+                              <span className="font-scoreboard inline-flex h-6 shrink-0 items-center justify-center rounded-full border border-border bg-surface-subtle px-2.5 text-[10px] font-bold uppercase tracking-wider leading-none text-ink-muted">
                                 {copy.common.vs}
                               </span>
                             )}
 
-                            <span
-                              className={`truncate text-right ${
-                                bWon
-                                  ? 'font-bold text-ink'
-                                  : teamB.isPlaceholder
-                                    ? 'text-ink-muted'
-                                    : 'font-medium text-ink'
-                              }`}
-                            >
-                              {teamB.name}
-                            </span>
+                            <div className="min-w-0 text-right">
+                              <div className="flex items-start justify-end gap-1">
+                                <span
+                                  className={`break-words text-xs leading-snug ${
+                                    bWon
+                                      ? 'font-bold text-pine'
+                                      : teamB.isPlaceholder
+                                        ? 'text-ink-muted'
+                                        : 'font-semibold text-ink'
+                                  }`}
+                                >
+                                  {teamB.name}
+                                </span>
+                                {bWon ? (
+                                  <CheckCircle2
+                                    aria-hidden="true"
+                                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-pine"
+                                  />
+                                ) : null}
+                              </div>
+                              {teamB.subtitle ? (
+                                <div className="mt-0.5 truncate text-[10px] text-ink-muted">
+                                  {teamB.subtitle}
+                                </div>
+                              ) : null}
+                            </div>
                           </div>
                         </li>
                       );

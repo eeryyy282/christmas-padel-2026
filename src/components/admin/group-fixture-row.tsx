@@ -6,10 +6,9 @@ import { CustomSelect, type CustomSelectOption } from '@/components/ui/custom-se
 import { formatMessage } from '@/i18n/format';
 import { id as copy } from '@/i18n/id';
 import { saveMatchScoreAction } from '@/lib/actions/matches';
-import { resolveMatchTeamDisplay } from '@/lib/public-helpers';
+import { extractMatchNumber, resolveMatchTeamDisplay } from '@/lib/public-helpers';
 import type { MatchRow, MatchStatus, TeamRow } from '@/lib/supabase/types';
 import {
-  ADMIN_INPUT_CLASS,
   ADMIN_PRIMARY_BUTTON_CLASS,
   ADMIN_SECONDARY_BUTTON_CLASS,
   AdminDialog,
@@ -28,6 +27,8 @@ interface GroupFixtureRowProps {
   match: MatchRow;
   teamsById: ReadonlyMap<string, TeamRow>;
   onSaved: (match: MatchRow) => void;
+  matchNumber?: number;
+  poolName?: string;
 }
 
 interface PendingScoreConfirmation {
@@ -41,6 +42,32 @@ interface PendingScoreConfirmation {
   nextSummary: string;
   walkoverWinnerName: string | null;
 }
+
+const CARD_ACCENT_BY_STATUS: Record<MatchStatus, string> = {
+  completed: 'border-l-pine',
+  ongoing: 'border-l-champagne',
+  walkover: 'border-l-berry',
+  scheduled: 'border-l-border',
+};
+
+const STATUS_BADGE_BY_STATUS: Record<MatchStatus, { label: string; className: string }> = {
+  scheduled: {
+    label: copy.knockout.matchStatus.scheduled,
+    className: 'border border-border bg-surface-elevated font-semibold text-ink-muted',
+  },
+  ongoing: {
+    label: copy.knockout.matchStatus.ongoing,
+    className: 'bg-champagne font-bold text-pine',
+  },
+  completed: {
+    label: copy.knockout.matchStatus.completed,
+    className: 'border border-emerald-200 bg-emerald-50 font-bold text-pine',
+  },
+  walkover: {
+    label: copy.knockout.matchStatus.walkover,
+    className: 'border border-berry-border bg-berry-tint font-bold text-berry',
+  },
+};
 
 function summarizeMatchResult(
   status: MatchStatus,
@@ -58,14 +85,19 @@ function summarizeMatchResult(
   return statusLabel;
 }
 
-export function GroupFixtureRow({ match, teamsById, onSaved }: GroupFixtureRowProps) {
+export function GroupFixtureRow({
+  match,
+  teamsById,
+  onSaved,
+  matchNumber,
+  poolName,
+}: GroupFixtureRowProps) {
   const baseId = useId();
   const { notify } = useAdminToast();
   const [isPending, startTransition] = useTransition();
 
   const [scoreA, setScoreA] = useState(scoreToDraft(match.score_a));
   const [scoreB, setScoreB] = useState(scoreToDraft(match.score_b));
-  const [court, setCourt] = useState(match.court_name ?? '');
   const [status, setStatus] = useState<MatchStatus>(match.status);
   const [winnerId, setWinnerId] = useState(match.winner_team_id ?? '');
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
@@ -74,7 +106,6 @@ export function GroupFixtureRow({ match, teamsById, onSaved }: GroupFixtureRowPr
   useEffect(() => {
     setScoreA(scoreToDraft(match.score_a));
     setScoreB(scoreToDraft(match.score_b));
-    setCourt(match.court_name ?? '');
     setStatus(match.status);
     setWinnerId(match.winner_team_id ?? '');
   }, [
@@ -82,7 +113,6 @@ export function GroupFixtureRow({ match, teamsById, onSaved }: GroupFixtureRowPr
     match.updated_at,
     match.score_a,
     match.score_b,
-    match.court_name,
     match.status,
     match.winner_team_id,
   ]);
@@ -176,7 +206,7 @@ export function GroupFixtureRow({ match, teamsById, onSaved }: GroupFixtureRowPr
       scoreA: parsedScoreA,
       scoreB: parsedScoreB,
       status,
-      courtName: court.trim() ? court.trim() : null,
+      courtName: match.court_name ?? null,
       winnerTeamId: resolvedWinnerId,
     };
 
@@ -203,114 +233,140 @@ export function GroupFixtureRow({ match, teamsById, onSaved }: GroupFixtureRowPr
     executeSave(payload);
   };
 
-  const isDecided = match.status === 'completed' || match.status === 'walkover';
+  const resolvedMatchNumber =
+    matchNumber ??
+    extractMatchNumber(match.match_code, match.sort_order > 0 ? match.sort_order : 1);
+  const currentStatusBadge = STATUS_BADGE_BY_STATUS[match.status];
 
   return (
     <li
-      className={`space-y-3 rounded-md border bg-surface-elevated p-3.5 ${
-        isDecided ? 'border-l-4 border-border border-l-court-navy' : 'border-border'
-      }`}
+      className={`rounded-md border border-border border-l-4 bg-surface-elevated ${CARD_ACCENT_BY_STATUS[match.status]}`}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-scoreboard text-[11px] font-semibold text-ink-muted">
-          {match.label}
+      {/* Full-Bleed High-Visibility Match Header Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-t-[calc(var(--radius-md)-1px)] border-b border-border bg-surface-subtle px-3.5 py-2.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="font-scoreboard inline-flex shrink-0 items-center rounded bg-pine px-2 py-0.5 text-[11px] font-bold tracking-wide text-champagne">
+            {formatMessage(copy.admin.matches.matchNumberBadge, { n: resolvedMatchNumber })}
+          </span>
+          {poolName ? (
+            <span className="truncate font-heading text-xs font-bold text-ink">{poolName}</span>
+          ) : null}
+          <span className="font-scoreboard inline-flex shrink-0 items-center rounded border border-border bg-surface-elevated px-1.5 py-0.5 text-[11px] font-semibold text-ink">
+            {match.match_code}
+          </span>
+        </div>
+
+        <span
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded px-2 py-0.5 text-[11px] leading-snug ${currentStatusBadge.className}`}
+        >
+          {match.status === 'ongoing' ? (
+            <span className="relative flex h-1.5 w-1.5">
+              <span
+                aria-hidden="true"
+                className="animate-live-radar absolute inline-flex h-full w-full rounded-full bg-pine"
+              />
+              <span
+                aria-hidden="true"
+                className="relative inline-flex h-1.5 w-1.5 rounded-full bg-pine"
+              />
+            </span>
+          ) : null}
+          <span>{currentStatusBadge.label}</span>
         </span>
-        <span className="font-scoreboard text-[11px] text-ink-muted">{match.match_code}</span>
       </div>
 
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto_minmax(0,1fr)]">
-        <div className="min-w-0 sm:order-1 sm:text-right">
-          <div className="truncate text-sm font-semibold text-ink">{teamA.name}</div>
-          {teamA.subtitle ? (
-            <div className="truncate text-[11px] text-ink-muted">{teamA.subtitle}</div>
-          ) : null}
-        </div>
-        <div className="sm:order-2">
-          <ScoreInput
-            id={`${baseId}-score-a`}
-            value={scoreA}
-            onChange={setScoreA}
-            ariaLabel={formatMessage(copy.admin.matches.scoreAria, { team: teamA.name })}
-            disabled={isPending}
-          />
-        </div>
-        <span aria-hidden="true" className="hidden font-bold text-ink-muted sm:order-3 sm:block">
-          -
-        </span>
-        <div className="min-w-0 sm:order-5">
-          <div className="truncate text-sm font-semibold text-ink">{teamB.name}</div>
-          {teamB.subtitle ? (
-            <div className="truncate text-[11px] text-ink-muted">{teamB.subtitle}</div>
-          ) : null}
-        </div>
-        <div className="sm:order-4">
-          <ScoreInput
-            id={`${baseId}-score-b`}
-            value={scoreB}
-            onChange={setScoreB}
-            ariaLabel={formatMessage(copy.admin.matches.scoreAria, { team: teamB.name })}
-            disabled={isPending}
-          />
-        </div>
-      </div>
-
-      <div className="space-y-2">
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <input
-            id={`${baseId}-court`}
-            type="text"
-            value={court}
-            maxLength={60}
-            disabled={isPending}
-            placeholder={copy.admin.matches.courtPlaceholder}
-            aria-label={copy.admin.matches.courtLabel}
-            onChange={(event) => setCourt(event.target.value)}
-            className={ADMIN_INPUT_CLASS}
-          />
-          <CustomSelect<MatchStatus>
-            id={`${baseId}-status`}
-            value={status}
-            options={MATCH_STATUS_OPTIONS}
-            onChange={setStatus}
-            ariaLabel={copy.admin.matches.statusLabel}
-            disabled={isPending}
-          />
+      {/* Match Scoreboard Body & Streamlined Controls */}
+      <div className="space-y-3.5 p-3.5">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto_minmax(0,1fr)]">
+          <div className="min-w-0 sm:order-1 sm:text-right">
+            <div className="truncate text-sm font-semibold text-ink">{teamA.name}</div>
+            {teamA.subtitle ? (
+              <div className="truncate text-[11px] text-ink-muted">{teamA.subtitle}</div>
+            ) : null}
+          </div>
+          <div className="sm:order-2">
+            <ScoreInput
+              id={`${baseId}-score-a`}
+              value={scoreA}
+              onChange={setScoreA}
+              ariaLabel={formatMessage(copy.admin.matches.scoreAria, { team: teamA.name })}
+              disabled={isPending}
+            />
+          </div>
+          <span aria-hidden="true" className="hidden font-bold text-ink-muted sm:order-3 sm:block">
+            -
+          </span>
+          <div className="min-w-0 sm:order-5">
+            <div className="truncate text-sm font-semibold text-ink">{teamB.name}</div>
+            {teamB.subtitle ? (
+              <div className="truncate text-[11px] text-ink-muted">{teamB.subtitle}</div>
+            ) : null}
+          </div>
+          <div className="sm:order-4">
+            <ScoreInput
+              id={`${baseId}-score-b`}
+              value={scoreB}
+              onChange={setScoreB}
+              ariaLabel={formatMessage(copy.admin.matches.scoreAria, { team: teamB.name })}
+              disabled={isPending}
+            />
+          </div>
         </div>
 
         {status === 'walkover' ? (
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-            <CustomSelect
-              id={`${baseId}-winner`}
-              value={winnerId}
-              options={winnerOptions}
-              onChange={setWinnerId}
-              placeholder={copy.admin.matches.walkoverWinnerPlaceholder}
-              ariaLabel={copy.admin.matches.walkoverWinnerLabel}
+          <div className="space-y-2 border-t border-border-subtle pt-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <CustomSelect<MatchStatus>
+                id={`${baseId}-status`}
+                value={status}
+                options={MATCH_STATUS_OPTIONS}
+                onChange={setStatus}
+                ariaLabel={copy.admin.matches.statusLabel}
+                disabled={isPending}
+              />
+              <CustomSelect
+                id={`${baseId}-winner`}
+                value={winnerId}
+                options={winnerOptions}
+                onChange={setWinnerId}
+                placeholder={copy.admin.matches.walkoverWinnerPlaceholder}
+                ariaLabel={copy.admin.matches.walkoverWinnerLabel}
+                disabled={isPending}
+              />
+            </div>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={isPending}
+                className={`${ADMIN_PRIMARY_BUTTON_CLASS} w-full sm:w-auto sm:min-w-[140px]`}
+              >
+                {isPending ? (
+                  <>
+                    <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
+                    <span>{copy.admin.pools.savingButton}</span>
+                  </>
+                ) : (
+                  <span>{copy.admin.matches.saveScore}</span>
+                )}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-2 border-t border-border-subtle pt-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+            <CustomSelect<MatchStatus>
+              id={`${baseId}-status`}
+              value={status}
+              options={MATCH_STATUS_OPTIONS}
+              onChange={setStatus}
+              ariaLabel={copy.admin.matches.statusLabel}
               disabled={isPending}
             />
             <button
               type="button"
               onClick={handleSave}
               disabled={isPending}
-              className={`${ADMIN_PRIMARY_BUTTON_CLASS} w-full sm:w-auto sm:min-w-[132px]`}
-            >
-              {isPending ? (
-                <>
-                  <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
-                  <span>{copy.admin.pools.savingButton}</span>
-                </>
-              ) : (
-                <span>{copy.admin.matches.saveScore}</span>
-              )}
-            </button>
-          </div>
-        ) : (
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={isPending}
-              className={`${ADMIN_PRIMARY_BUTTON_CLASS} w-full sm:w-auto sm:min-w-[132px]`}
+              className={`${ADMIN_PRIMARY_BUTTON_CLASS} w-full sm:w-auto sm:min-w-[140px]`}
             >
               {isPending ? (
                 <>
@@ -323,9 +379,9 @@ export function GroupFixtureRow({ match, teamsById, onSaved }: GroupFixtureRowPr
             </button>
           </div>
         )}
-      </div>
 
-      <InlineFeedback feedback={feedback} />
+        <InlineFeedback feedback={feedback} />
+      </div>
 
       <AdminDialog
         open={pendingConfirm !== null}

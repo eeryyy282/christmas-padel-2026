@@ -157,6 +157,7 @@ export const id = {
     tableCaptionPrefix: 'Klasemen sementara',
     matchesProgressLabel: 'Pertandingan',
     matchesShortLabel: 'Laga',
+    matchNumberLabel: 'Match {n}',
     searchPlaceholder: 'Cari tim, pemain, atau slot (A1–D5)...',
     searchAriaLabel: 'Cari pasangan atau pemain di seluruh pool',
     clearSearchAria: 'Hapus kata kunci pencarian',
@@ -630,6 +631,7 @@ export const id = {
       generateQuickButton: 'Buat Jadwal Grup',
     },
     matches: {
+      matchNumberBadge: 'MATCH {n}',
       saveScore: 'Simpan Skor',
       saveShort: 'Simpan',
       savingScore: 'Menyimpan Skor...',

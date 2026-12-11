@@ -6,8 +6,13 @@ export default function AdminLoginLoading() {
     <div
       aria-busy="true"
       aria-label={copy.loadingStates.adminLogin}
-      className="flex min-h-screen flex-col bg-surface lg:grid lg:grid-cols-12"
+      className="relative flex min-h-screen flex-col bg-surface lg:grid lg:grid-cols-12"
     >
+      <BrandedLoadingBar
+        label={copy.loadingStates.adminLogin}
+        subtitle={copy.loadingStates.adminLoginSubtitle}
+      />
+
       {/* Desktop (lg+) Left Festive Padel Club Showcase Skeleton */}
       <aside className="court-header-pattern hidden flex-col justify-between border-r border-pine-border p-10 text-white lg:col-span-7 lg:flex xl:p-14">
         <div className="flex items-center justify-between gap-4">
@@ -55,12 +60,7 @@ export default function AdminLoginLoading() {
           <div className="skeleton-shimmer h-9 w-40 rounded bg-surface-muted" />
         </div>
 
-        <div className="mx-auto my-auto w-full max-w-md space-y-5 py-6">
-          <BrandedLoadingBar
-            label={copy.loadingStates.adminLogin}
-            subtitle={copy.loadingStates.adminLoginSubtitle}
-          />
-
+        <div className="mx-auto my-auto w-full max-w-md py-6">
           <div className="space-y-4 rounded-lg border border-border bg-surface-elevated p-6 shadow-xs">
             <div className="space-y-2">
               <div className="skeleton-shimmer h-6 w-44 rounded bg-surface-muted" />

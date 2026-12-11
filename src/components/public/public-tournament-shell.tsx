@@ -30,24 +30,13 @@ interface PublicTournamentShellProps {
 
 export function PublicTournamentShell({ initialTab }: PublicTournamentShellProps) {
   const [activeTab, setActiveTab] = useState<PublicTabKey>(initialTab);
+  const activeTabRef = useRef<PublicTabKey>(initialTab);
   const tablistRef = useRef<HTMLDivElement | null>(null);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
-  useEffect(() => {
-    const handlePopState = () => {
-      const params = new URLSearchParams(window.location.search);
-      setActiveTab(parseTabParam(params.get('tab')));
-    };
+  activeTabRef.current = activeTab;
 
-    window.addEventListener('popstate', handlePopState);
-    return () => {
-      window.removeEventListener('popstate', handlePopState);
-    };
-  }, []);
-
-  const handleSelectTab = useCallback((nextTab: PublicTabKey, index: number) => {
-    setActiveTab(nextTab);
-
+  const scrollTabIntoView = useCallback((index: number) => {
     // Horizontal-only tablist scrolling so vertical window scroll is never touched
     const tablist = tablistRef.current;
     const tabEl = tabRefs.current[index];
@@ -60,20 +49,48 @@ export function PublicTournamentShell({ initialTab }: PublicTournamentShellProps
         tablist.scrollTo({ left: tabRight - tablist.clientWidth, behavior: 'smooth' });
       }
     }
-
-    if (typeof window !== 'undefined') {
-      const nextUrl = buildTabUrl(
-        window.location.pathname,
-        window.location.search,
-        nextTab,
-        window.location.hash,
-      );
-      const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-      if (currentUrl !== nextUrl) {
-        window.history.replaceState(null, '', nextUrl);
-      }
-    }
   }, []);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const params = new URLSearchParams(window.location.search);
+      const nextTab = parseTabParam(params.get('tab'));
+      activeTabRef.current = nextTab;
+      setActiveTab(nextTab);
+      const tabIdx = PUBLIC_TABS.findIndex((tab) => tab.key === nextTab);
+      if (tabIdx >= 0) {
+        scrollTabIntoView(tabIdx);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, [scrollTabIntoView]);
+
+  const handleSelectTab = useCallback(
+    (nextTab: PublicTabKey, index: number) => {
+      const previousTab = activeTabRef.current;
+      activeTabRef.current = nextTab;
+      setActiveTab(nextTab);
+      scrollTabIntoView(index);
+
+      if (typeof window !== 'undefined') {
+        const nextUrl = buildTabUrl(
+          window.location.pathname,
+          window.location.search,
+          nextTab,
+          window.location.hash,
+        );
+        const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+        if (nextTab !== previousTab && currentUrl !== nextUrl) {
+          window.history.pushState(null, '', nextUrl);
+        }
+      }
+    },
+    [scrollTabIntoView],
+  );
 
   const handleOpenFullRules = useCallback(() => {
     const rulesTabIndex = PUBLIC_TABS.findIndex((tab) => tab.key === 'rules');

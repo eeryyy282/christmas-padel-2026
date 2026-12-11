@@ -87,13 +87,21 @@ export function PoolCard({
     >
       <header className="space-y-3 rounded-t-[calc(var(--radius-md)-1px)] bg-court-navy px-4 py-3.5 text-white">
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h3 id={headingId} className="font-heading text-base font-bold text-white">
-              {pool.name}
-            </h3>
-            <p className="mt-0.5 text-xs text-slate-300">
-              {formatMessage(copy.admin.pools.teamsCount, { count: teams.length })}
-            </p>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="font-heading inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-pine-border bg-pine-elevated text-xs font-bold leading-none text-champagne"
+            >
+              {pool.code}
+            </span>
+            <div className="min-w-0">
+              <h3 id={headingId} className="truncate font-heading text-base font-bold text-white">
+                {pool.name}
+              </h3>
+              <p className="mt-0.5 text-xs text-slate-300">
+                {formatMessage(copy.admin.pools.teamsCount, { count: teams.length })}
+              </p>
+            </div>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             <button

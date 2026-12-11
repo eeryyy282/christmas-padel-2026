@@ -8,15 +8,20 @@ export default function AdminLoading() {
     <div
       aria-busy="true"
       aria-label={copy.loadingStates.adminPanel}
-      className="min-h-screen bg-surface text-ink"
+      className="relative min-h-screen bg-surface text-ink"
     >
+      <BrandedLoadingBar
+        label={copy.loadingStates.adminPanel}
+        subtitle={copy.loadingStates.adminSubtitle}
+      />
+
       {/* Compact Deep Pine Emerald Admin Top Bar */}
       <header className="court-header-pattern border-b border-pine-border text-white">
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <BrandedLoadingBar
-            label={copy.loadingStates.adminPanel}
-            subtitle={copy.loadingStates.adminSubtitle}
-          />
+          <div className="flex items-center gap-3">
+            <div className="skeleton-shimmer-dark h-7 w-7 rounded bg-pine-elevated" />
+            <div className="skeleton-shimmer-dark h-5 w-48 rounded bg-pine-elevated" />
+          </div>
           <div className="flex items-center gap-2.5">
             <div className="skeleton-shimmer-dark h-9 w-36 rounded bg-pine-elevated" />
             <div className="skeleton-shimmer-dark h-9 w-24 rounded bg-pine-elevated" />

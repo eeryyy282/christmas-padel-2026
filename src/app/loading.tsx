@@ -8,16 +8,22 @@ export default function PublicLoading() {
     <div
       aria-busy="true"
       aria-label={copy.loadingStates.publicPortal}
-      className="min-h-screen bg-surface text-ink"
+      className="relative min-h-screen bg-surface text-ink"
     >
+      <BrandedLoadingBar
+        label={copy.loadingStates.publicPortal}
+        subtitle={copy.loadingStates.publicSubtitle}
+      />
+
       {/* Header skeleton matching Festive Padel Club EventHeader */}
       <header className="court-header-pattern border-b border-pine-border">
         <div className="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:px-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <BrandedLoadingBar
-              label={copy.loadingStates.publicPortal}
-              subtitle={copy.loadingStates.publicSubtitle}
-            />
+            <div className="space-y-2">
+              <div className="skeleton-shimmer-dark h-4 w-44 rounded bg-pine-elevated" />
+              <div className="skeleton-shimmer-dark h-8 w-72 max-w-full rounded bg-pine-elevated" />
+              <div className="skeleton-shimmer-dark h-4 w-80 max-w-full rounded bg-pine-elevated" />
+            </div>
             <div className="flex items-center gap-3">
               <div className="skeleton-shimmer-dark h-8 w-16 rounded bg-pine-elevated" />
               <div className="skeleton-shimmer-dark h-8 w-24 rounded bg-pine-elevated" />

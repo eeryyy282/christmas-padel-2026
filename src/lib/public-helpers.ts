@@ -156,6 +156,12 @@ export function parseAdminTabParam(raw: string | string[] | null | undefined): A
   return 'rundown';
 }
 
+export function parsePoolParam(raw: string | string[] | null | undefined): string | null {
+  const candidate = Array.isArray(raw) ? raw[0] : raw;
+  const trimmed = candidate?.trim();
+  return trimmed && trimmed.length > 0 ? trimmed : null;
+}
+
 export function buildTabUrl(
   pathname: string,
   currentSearch: string,
@@ -167,6 +173,39 @@ export function buildTabUrl(
   const queryString = params.toString();
   const normalizedPath = pathname || '/';
   return `${normalizedPath}${queryString ? `?${queryString}` : ''}${hash}`;
+}
+
+export function buildAdminTabUrl(
+  pathname: string,
+  currentSearch: string,
+  nextTab: AdminTabKey,
+  options?: { poolId?: string | null; hash?: string },
+): string {
+  const params = new URLSearchParams(currentSearch);
+  params.set('tab', nextTab);
+
+  if (nextTab === 'scores') {
+    if (options?.poolId) {
+      params.set('pool', options.poolId);
+    } else if (options?.poolId === null) {
+      params.delete('pool');
+    }
+  } else {
+    params.delete('pool');
+  }
+
+  const queryString = params.toString();
+  const normalizedPath = pathname || '/admin';
+  return `${normalizedPath}${queryString ? `?${queryString}` : ''}${options?.hash ?? ''}`;
+}
+
+export function extractMatchNumber(matchCode: string, fallbackIndex: number): number {
+  const match = /(\d+)\s*$/.exec(matchCode.trim());
+  if (!match) {
+    return fallbackIndex;
+  }
+  const parsed = Number(match[1]);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallbackIndex;
 }
 
 export function formatTimeWib(timeValue: string): string {

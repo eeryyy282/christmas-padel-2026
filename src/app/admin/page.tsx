@@ -3,14 +3,14 @@ import { redirect } from 'next/navigation';
 import { AdminShell } from '@/components/admin/admin-shell';
 import { id as copy } from '@/i18n/id';
 import { signOutAdminAction } from '@/lib/actions/auth';
-import { parseAdminTabParam } from '@/lib/public-helpers';
+import { parseAdminTabParam, parsePoolParam } from '@/lib/public-helpers';
 import { getActiveTournamentSnapshot } from '@/lib/queries/tournament';
 import { getAdminAccessState } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
 interface AdminPageProps {
-  searchParams: Promise<{ tab?: string | string[] }>;
+  searchParams: Promise<{ tab?: string | string[]; pool?: string | string[] }>;
 }
 
 export default async function AdminPage({ searchParams }: AdminPageProps) {
@@ -83,8 +83,14 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
     getActiveTournamentSnapshot(),
   ]);
   const initialTab = parseAdminTabParam(resolvedParams.tab);
+  const initialPoolId = initialTab === 'scores' ? parsePoolParam(resolvedParams.pool) : null;
 
   return (
-    <AdminShell session={access.session} snapshotResult={snapshotResult} initialTab={initialTab} />
+    <AdminShell
+      session={access.session}
+      snapshotResult={snapshotResult}
+      initialTab={initialTab}
+      initialPoolId={initialPoolId}
+    />
   );
 }

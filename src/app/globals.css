@@ -273,6 +273,19 @@ dialog::backdrop {
   );
 }
 
+@keyframes loading-bar-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.animate-loading-bar {
+  animation: loading-bar-slide 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -300,5 +313,12 @@ dialog::backdrop {
   .skeleton-shimmer-dark::after {
     animation: none !important;
     display: none !important;
+  }
+
+  .animate-loading-bar {
+    animation: none !important;
+    transform: translateX(0) !important;
+    width: 100% !important;
+    opacity: 0.45;
   }
 }

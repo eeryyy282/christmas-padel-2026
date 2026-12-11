@@ -48,6 +48,25 @@ interface PendingKnockoutConfirm {
   walkoverWinnerName: string | null;
 }
 
+const KNOCKOUT_STATUS_BADGE: Record<MatchStatus, { label: string; className: string }> = {
+  scheduled: {
+    label: copy.knockout.matchStatus.scheduled,
+    className: 'border border-white/20 bg-pine-elevated font-medium text-stone-200',
+  },
+  ongoing: {
+    label: copy.knockout.matchStatus.ongoing,
+    className: 'bg-champagne font-bold text-pine',
+  },
+  completed: {
+    label: copy.knockout.matchStatus.completed,
+    className: 'border border-champagne/45 bg-pine-elevated font-semibold text-champagne',
+  },
+  walkover: {
+    label: copy.knockout.matchStatus.walkover,
+    className: 'border border-rose-300/45 bg-pine-elevated font-semibold text-rose-200',
+  },
+};
+
 function summarizeKnockoutResult(
   status: MatchStatus,
   scoreA: number | null,
@@ -247,10 +266,19 @@ export function KnockoutMatchCard({
     );
   };
 
+  const currentStatusBadge = KNOCKOUT_STATUS_BADGE[match.status];
+
   return (
     <article className="rounded-md border border-border bg-surface-elevated">
-      <header className="flex flex-wrap items-center justify-between gap-2 rounded-t-[calc(var(--radius-md)-1px)] bg-court-navy px-3 py-2.5 text-white">
-        <h4 className="min-w-0 font-heading text-sm font-bold text-white">{match.label}</h4>
+      <header className="flex flex-wrap items-center justify-between gap-2 rounded-t-[calc(var(--radius-md)-1px)] bg-court-navy px-3.5 py-2.5 text-white">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="font-scoreboard inline-flex shrink-0 items-center rounded border border-pine-border bg-pine-elevated px-2 py-0.5 text-[11px] font-bold text-champagne">
+            {match.match_code}
+          </span>
+          <h4 className="min-w-0 truncate font-heading text-sm font-bold text-white">
+            {match.label}
+          </h4>
+        </div>
         <div className="flex shrink-0 flex-wrap items-center gap-1.5">
           {match.is_manual_override ? (
             <span className="inline-flex items-center gap-1 rounded bg-optic-lime px-2 py-0.5 text-[10px] font-bold text-court-navy">
@@ -258,6 +286,14 @@ export function KnockoutMatchCard({
               <span>{copy.knockout.overrideBadge}</span>
             </span>
           ) : null}
+          <span
+            className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] leading-snug ${currentStatusBadge.className}`}
+          >
+            {match.status === 'ongoing' ? (
+              <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full bg-pine" />
+            ) : null}
+            <span>{currentStatusBadge.label}</span>
+          </span>
           <span className="font-scoreboard rounded border border-white/20 px-2 py-0.5 text-[10px] font-semibold text-slate-200">
             {copy.knockout.raceToPrefix} {match.race_to}
           </span>
