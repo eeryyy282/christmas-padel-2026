@@ -18,7 +18,7 @@ import {
 } from './admin-dialog';
 import { useAdminToast } from './admin-toast';
 import { GroupFixtureRow } from './group-fixture-row';
-import { expectedFixtureCount } from './pool-card';
+import { countMissingPoolFixtures } from './pool-card';
 import { InlineFeedback, type FeedbackState } from './scoreboard-controls';
 
 interface GroupScoresManagerProps {
@@ -317,8 +317,10 @@ export function GroupScoresManager({
             const poolTeams = teams.filter((team) => team.pool_id === pool.id);
             const poolMatches = matchesByPoolId.get(pool.id) ?? [];
             const doneCount = poolMatches.filter(isMatchFinished).length;
-            const expectedTotal = expectedFixtureCount(poolTeams.length);
-            const missingCount = Math.max(0, expectedTotal - poolMatches.length);
+            const { expectedTotal, missingCount } = countMissingPoolFixtures(
+              poolTeams,
+              poolMatches,
+            );
             const isPoolGenerating = isGenerating && generatingPoolId === pool.id;
 
             const filteredMatches = poolMatches.filter((match) => {

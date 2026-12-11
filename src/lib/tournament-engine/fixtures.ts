@@ -123,3 +123,89 @@ export function generateRoundRobinFixtures(
     allFixtureCodes,
   };
 }
+
+function extractMatchCodeSuffix(matchCode: string): number {
+  const match = /(\d+)\s*$/.exec(matchCode.trim());
+  if (!match) {
+    return 0;
+  }
+  const parsed = Number(match[1]);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : 0;
+}
+
+function canonicalPairKey(teamAId: string, teamBId: string): string {
+  return teamAId < teamBId ? `${teamAId}::${teamBId}` : `${teamBId}::${teamAId}`;
+}
+
+/**
+ * Computes ONLY missing unordered round-robin pairings for a pool without modifying or
+ * overwriting any existing group matches or scores. Newly generated codes start after
+ * the highest existing match_code suffix / sort_order to guarantee zero collisions.
+ */
+export function computeMissingGroupFixtures(input: GenerateRoundRobinInput): GroupFixtureInsert[] {
+  const { tournamentId, pool, teams, existingMatches = [], raceTo = 4 } = input;
+
+  const poolTeams = [...teams].filter((team) => team.pool_id === pool.id).sort(compareTeamOrder);
+  if (poolTeams.length < 2) {
+    return [];
+  }
+
+  const tournamentMatches = existingMatches.filter((match) => match.tournament_id === tournamentId);
+  const poolExistingMatches = tournamentMatches.filter(
+    (match) => match.stage === 'group' && match.pool_id === pool.id,
+  );
+
+  const existingPairKeys = new Set<string>();
+  let maxCodeSuffix = 0;
+  let maxSortOrder = 0;
+
+  for (const match of poolExistingMatches) {
+    if (match.team_a_id && match.team_b_id) {
+      existingPairKeys.add(canonicalPairKey(match.team_a_id, match.team_b_id));
+    }
+    maxCodeSuffix = Math.max(maxCodeSuffix, extractMatchCodeSuffix(match.match_code));
+    maxSortOrder = Math.max(maxSortOrder, match.sort_order);
+  }
+
+  const usedCodes = new Set<string>(tournamentMatches.map((match) => match.match_code));
+  const normalizedPoolCode = pool.code.toUpperCase();
+  const pairings = buildBalancedPairings(poolTeams);
+
+  let nextNumber = Math.max(maxCodeSuffix, maxSortOrder, poolExistingMatches.length) + 1;
+  const missingFixtures: GroupFixtureInsert[] = [];
+
+  for (const [teamA, teamB] of pairings) {
+    const pairKey = canonicalPairKey(teamA.id, teamB.id);
+    if (existingPairKeys.has(pairKey)) {
+      continue;
+    }
+    existingPairKeys.add(pairKey);
+
+    while (usedCodes.has(`GRP-${normalizedPoolCode}-${nextNumber}`)) {
+      nextNumber += 1;
+    }
+
+    const matchCode = `GRP-${normalizedPoolCode}-${nextNumber}`;
+    usedCodes.add(matchCode);
+
+    missingFixtures.push({
+      tournament_id: tournamentId,
+      stage: 'group',
+      pool_id: pool.id,
+      match_code: matchCode,
+      label: `POOL ${normalizedPoolCode} - MATCH ${nextNumber}`,
+      court_name: null,
+      race_to: raceTo,
+      team_a_id: teamA.id,
+      team_b_id: teamB.id,
+      team_a_placeholder: teamA.display_name,
+      team_b_placeholder: teamB.display_name,
+      status: 'scheduled',
+      sort_order: nextNumber,
+    });
+
+    nextNumber += 1;
+  }
+
+  return missingFixtures;
+}

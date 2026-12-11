@@ -714,6 +714,7 @@ describe('Pool, Team & Match Admin Actions — Adversarial & Official 4-Pool Tes
     expect(addedFifth.ok).toBe(true);
     if (addedFifth.ok) {
       expect(addedFifth.data.slot_number).toBe(5);
+      expect(addedFifth.data.scheduleSyncedCount).toBe(9);
 
       const moved = await upsertTeamAction({
         id: addedFifth.data.id,
@@ -728,6 +729,7 @@ describe('Pool, Team & Match Admin Actions — Adversarial & Official 4-Pool Tes
       if (moved.ok) {
         expect(moved.data.pool_id).toBe(POOL_B_ID);
         expect(moved.data.slot_number).toBe(1);
+        expect(moved.data.scheduleSyncedCount).toBe(0);
       }
     }
 
@@ -769,7 +771,7 @@ describe('Pool, Team & Match Admin Actions — Adversarial & Official 4-Pool Tes
     const forcedTeamDelete = await deleteTeamAction({ teamId: teamIds[0]!, force: true });
     expect(forcedTeamDelete).toEqual({
       ok: true,
-      data: { deletedId: teamIds[0]!, resetMatchCount: 1 },
+      data: { deletedId: teamIds[0]!, resetMatchCount: 3 },
     });
     expect(store.matches[0]).toMatchObject({
       team_a_id: null,
@@ -1345,5 +1347,174 @@ describe('Pool, Team & Match Admin Actions — Adversarial & Official 4-Pool Tes
     expect(findByCode('QF-1').team_b_id).toBe(tB2.id);
     // Locked QF-3 still untouched
     expect(findByCode('QF-3').team_b_id).toBe(tA1.id);
+  });
+
+  it('auto-regenerates balanced 10-match schedule when adding 5th team to unplayed 4-team pool and skips pools with 0 fixtures', async () => {
+    const store: MemoryStore = {
+      tournaments: [createBaseTournament()],
+      pools: [makePool(POOL_A_ID, 'A', 1), makePool(POOL_B_ID, 'B', 2)],
+      teams: [
+        ...[1, 2, 3, 4].map((n) => makeTeam(makeUuid('55556111', n), POOL_A_ID, `Tim A${n}`, n)),
+        ...[1, 2].map((n) => makeTeam(makeUuid('55556112', n), POOL_B_ID, `Tim B${n}`, n)),
+      ],
+      matches: [],
+    };
+    createServerSupabaseClientMock.mockResolvedValue(createInMemorySupabase(store));
+
+    // Pool B has 0 fixtures -> adding a 3rd team must NOT prematurely generate fixtures
+    const addedB3 = await upsertTeamAction({
+      tournament_id: TOURNAMENT_ID,
+      pool_id: POOL_B_ID,
+      display_name: 'Tim B3',
+      player_1_name: 'B3 P1',
+      player_2_name: 'B3 P2',
+    });
+    expect(addedB3.ok).toBe(true);
+    if (addedB3.ok) {
+      expect(addedB3.data.scheduleSyncedCount).toBe(0);
+    }
+    expect(store.matches.filter((m) => m.pool_id === POOL_B_ID)).toHaveLength(0);
+
+    // Generate 6 unplayed fixtures for Pool A (4 teams)
+    const genA = await generatePoolRoundRobinAction({
+      tournamentId: TOURNAMENT_ID,
+      poolId: POOL_A_ID,
+    });
+    expect(genA).toEqual({ ok: true, data: { insertedCount: 6, totalCount: 6 } });
+
+    // Adding a 5th team to Pool A (all 6 fixtures still scheduled/unplayed) regenerates 10 balanced matches
+    const addedA5 = await upsertTeamAction({
+      tournament_id: TOURNAMENT_ID,
+      pool_id: POOL_A_ID,
+      display_name: 'Tim A5',
+      player_1_name: 'A5 P1',
+      player_2_name: 'A5 P2',
+    });
+    expect(addedA5.ok).toBe(true);
+    if (addedA5.ok) {
+      expect(addedA5.data.scheduleSyncedCount).toBe(4);
+    }
+
+    const poolAMatches = store.matches
+      .filter((m) => m.pool_id === POOL_A_ID && m.stage === 'group')
+      .sort((a, b) => a.sort_order - b.sort_order);
+    expect(poolAMatches).toHaveLength(10);
+    expect(poolAMatches.map((m) => m.match_code)).toEqual([
+      'GRP-A-1',
+      'GRP-A-2',
+      'GRP-A-3',
+      'GRP-A-4',
+      'GRP-A-5',
+      'GRP-A-6',
+      'GRP-A-7',
+      'GRP-A-8',
+      'GRP-A-9',
+      'GRP-A-10',
+    ]);
+    // Verify balanced 5-round bye rotation: no team plays twice in the same 2-match round
+    for (let roundIdx = 0; roundIdx < 5; roundIdx += 1) {
+      const m1 = poolAMatches[roundIdx * 2]!;
+      const m2 = poolAMatches[roundIdx * 2 + 1]!;
+      const roundTeamIds = new Set([m1.team_a_id, m1.team_b_id, m2.team_a_id, m2.team_b_id]);
+      expect(roundTeamIds.size).toBe(4);
+    }
+  });
+
+  it('preserves existing scores & appends ONLY missing GRP-A-7..10 when adding 5th team or healing out-of-sync pool', async () => {
+    const teamAIds = [1, 2, 3, 4].map((n) => makeUuid('55556221', n));
+    const store: MemoryStore = {
+      tournaments: [createBaseTournament()],
+      pools: [makePool(POOL_A_ID, 'A', 1), makePool(POOL_B_ID, 'B', 2)],
+      teams: teamAIds.map((id, idx) => makeTeam(id, POOL_A_ID, `Tim A${idx + 1}`, idx + 1)),
+      matches: [],
+    };
+    createServerSupabaseClientMock.mockResolvedValue(createInMemorySupabase(store));
+
+    // Generate initial 6 fixtures for 4 teams in Pool A
+    const genA = await generatePoolRoundRobinAction({
+      tournamentId: TOURNAMENT_ID,
+      poolId: POOL_A_ID,
+    });
+    expect(genA).toEqual({ ok: true, data: { insertedCount: 6, totalCount: 6 } });
+
+    const originalSixIds = store.matches.map((m) => m.id);
+    // Record a completed score on Match 1 so Pool A has live activity
+    const firstMatch = store.matches[0]!;
+    firstMatch.score_a = 4;
+    firstMatch.score_b = 1;
+    firstMatch.winner_team_id = firstMatch.team_a_id;
+    firstMatch.status = 'completed';
+
+    // Moving a team that already has a recorded score out of Pool A must be blocked
+    const blockedMove = await upsertTeamAction({
+      id: firstMatch.team_a_id!,
+      tournament_id: TOURNAMENT_ID,
+      pool_id: POOL_B_ID,
+      display_name: 'Tim A1',
+      player_1_name: 'Tim A1 P1',
+      player_2_name: 'Tim A1 P2',
+    });
+    expect(blockedMove).toEqual({
+      ok: false,
+      error: copy.admin.actionErrors.cannotMoveScoredTeam,
+    });
+
+    // Adding a 5th team appends ONLY GRP-A-7..10 and keeps all 6 original rows & Match 1 score untouched
+    const addedA5 = await upsertTeamAction({
+      tournament_id: TOURNAMENT_ID,
+      pool_id: POOL_A_ID,
+      display_name: 'Tim A5',
+      player_1_name: 'A5 P1',
+      player_2_name: 'A5 P2',
+    });
+    expect(addedA5.ok).toBe(true);
+    if (addedA5.ok) {
+      expect(addedA5.data.scheduleSyncedCount).toBe(4);
+    }
+
+    const afterAddMatches = store.matches
+      .filter((m) => m.pool_id === POOL_A_ID && m.stage === 'group')
+      .sort((a, b) => a.sort_order - b.sort_order);
+    expect(afterAddMatches).toHaveLength(10);
+    expect(afterAddMatches.slice(0, 6).map((m) => m.id)).toEqual(originalSixIds);
+    expect(afterAddMatches[0]).toMatchObject({
+      id: firstMatch.id,
+      score_a: 4,
+      score_b: 1,
+      status: 'completed',
+    });
+    expect(afterAddMatches.slice(6).map((m) => m.match_code)).toEqual([
+      'GRP-A-7',
+      'GRP-A-8',
+      'GRP-A-9',
+      'GRP-A-10',
+    ]);
+
+    // Simulate a legacy out-of-sync pool (5 teams with only the 6 old matches) -> generatePoolRoundRobinAction heals it
+    store.matches = store.matches.filter((m) => originalSixIds.includes(m.id));
+    expect(store.matches).toHaveLength(6);
+
+    const healed = await generatePoolRoundRobinAction({
+      tournamentId: TOURNAMENT_ID,
+      poolId: POOL_A_ID,
+    });
+    expect(healed).toEqual({ ok: true, data: { insertedCount: 4, totalCount: 10 } });
+
+    const healedMatches = store.matches
+      .filter((m) => m.pool_id === POOL_A_ID && m.stage === 'group')
+      .sort((a, b) => a.sort_order - b.sort_order);
+    expect(healedMatches).toHaveLength(10);
+    expect(healedMatches[0]).toMatchObject({
+      id: firstMatch.id,
+      score_a: 4,
+      score_b: 1,
+      status: 'completed',
+    });
+    expect(healedMatches.slice(6).map((m) => m.match_code)).toEqual([
+      'GRP-A-7',
+      'GRP-A-8',
+      'GRP-A-9',
+      'GRP-A-10',
+    ]);
   });
 });

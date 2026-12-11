@@ -547,7 +547,7 @@ export const id = {
       addTeam: 'Tambah Tim / Pasangan',
       generateFixtures: 'Buat Jadwal Round-Robin',
       generateFixturesCount: 'Buat {count} Laga Grup',
-      completeFixturesCount: 'Lengkapi {count} Laga Grup',
+      completeFixturesCount: 'Lengkapi Jadwal (+{count} Laga)',
       fixturesComplete: 'Jadwal Grup Lengkap',
       generateNeedTeams: 'Minimal 2 pasangan untuk membuat jadwal',
       generating: 'Membuat Jadwal...',
@@ -608,6 +608,7 @@ export const id = {
       slotFieldLabel: 'Nomor Slot',
       slotAutoOption: 'Otomatis (slot kosong berikutnya)',
       teamSaved: 'Pasangan berhasil disimpan.',
+      teamSavedAndSynced: 'Pasangan disimpan dan jadwal grup diperbarui otomatis (+{count} laga).',
       deletePoolConfirmTitle: 'Hapus Pool?',
       deletePoolConfirmMessage:
         'Pool ini masih memiliki pertandingan selesai. Konfirmasi untuk menghapus beserta seluruh pertandingannya.',
@@ -743,6 +744,8 @@ export const id = {
         'Sebagian laga grup pada pool ini sudah memiliki skor atau hasil (Selesai / WO). Konfirmasi untuk menghapus jadwal sekaligus membersihkan seluruh skor secara permanen.',
       teamHasCompletedMatches:
         'Pasangan ini tercatat pada pertandingan yang sudah selesai atau WO. Konfirmasi untuk mereset pertandingan terkait sebelum menghapus pasangan.',
+      cannotMoveScoredTeam:
+        'Pasangan ini sudah memiliki skor atau hasil pada pool sebelumnya sehingga tidak dapat dipindahkan ke pool lain.',
       slotTaken: 'Nomor slot sudah dipakai pasangan lain di pool ini.',
       needTwoTeams: 'Minimal 2 pasangan di dalam pool diperlukan untuk membuat jadwal grup.',
       teamsNotReady: 'Kedua pasangan harus sudah ditentukan sebelum menyimpan hasil akhir.',

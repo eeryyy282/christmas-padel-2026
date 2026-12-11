@@ -28,6 +28,7 @@ import {
   DEFAULT_RULES_ANNOUNCEMENT,
   normalizeExternalUrl,
   parseRulesConfig,
+  resolveDocumentationUrl,
 } from '@/lib/public-helpers';
 import type { TournamentRow } from '@/lib/supabase/types';
 import {
@@ -71,7 +72,9 @@ export function EventSettingsForm({
   const [rangeEnd, setRangeEnd] = useState(initialParsedRange?.endTime ?? '18:00');
   const [formatLabel, setFormatLabel] = useState(tournament.format_label);
   const [courtCount, setCourtCount] = useState(String(tournament.court_count));
-  const [documentationUrl, setDocumentationUrl] = useState(initialRules.documentation_url ?? '');
+  const [documentationUrl, setDocumentationUrl] = useState(
+    resolveDocumentationUrl(tournament.rules_config) ?? '',
+  );
 
   const [groupRaceTo, setGroupRaceTo] = useState(String(initialRules.group_race_to));
   const [qfRaceTo, setQfRaceTo] = useState(String(initialRules.qf_race_to));

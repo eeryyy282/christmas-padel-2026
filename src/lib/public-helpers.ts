@@ -113,6 +113,9 @@ export const DEFAULT_RULES_ANNOUNCEMENT: RulesAnnouncement = {
   refereeFinalRule: 'Keputusan wasit di lapangan bersifat mutlak dan tidak dapat diganggu gugat.',
 };
 
+export const DEFAULT_DOCUMENTATION_URL =
+  'https://drive.google.com/drive/folders/1AJ1w9H0rptthmUNyCF3gp8JnMlzzhdqQ';
+
 export const FALLBACK_RULES_CONFIG: ResolvedRulesConfig = {
   group_race_to: 4,
   playoff_race_to: 4,
@@ -122,7 +125,7 @@ export const FALLBACK_RULES_CONFIG: ResolvedRulesConfig = {
   final_race_to: 6,
   golden_point: true,
   announcement: DEFAULT_RULES_ANNOUNCEMENT,
-  documentation_url: null,
+  documentation_url: DEFAULT_DOCUMENTATION_URL,
 };
 
 export function parseTabParam(raw: string | string[] | null | undefined): PublicTabKey {
@@ -290,6 +293,21 @@ export function normalizeExternalUrl(raw: unknown): string | null {
   }
 }
 
+export function resolveDocumentationUrl(
+  rulesConfig: Pick<RulesConfig, 'documentation_url'> | Json | null | undefined,
+): string | null {
+  if (!rulesConfig || typeof rulesConfig !== 'object' || Array.isArray(rulesConfig)) {
+    return DEFAULT_DOCUMENTATION_URL;
+  }
+
+  const record = rulesConfig as Record<string, unknown>;
+  if (record.documentation_url === undefined) {
+    return DEFAULT_DOCUMENTATION_URL;
+  }
+
+  return normalizeExternalUrl(record.documentation_url);
+}
+
 function parseRulesAnnouncement(rawAnnouncement: unknown): RulesAnnouncement {
   if (!rawAnnouncement || typeof rawAnnouncement !== 'object' || Array.isArray(rawAnnouncement)) {
     return { ...DEFAULT_RULES_ANNOUNCEMENT };
@@ -365,7 +383,7 @@ export function parseRulesConfig(raw: Json | null | undefined): ResolvedRulesCon
         ? record.golden_point
         : FALLBACK_RULES_CONFIG.golden_point,
     announcement: parseRulesAnnouncement(record.announcement),
-    documentation_url: normalizeExternalUrl(record.documentation_url),
+    documentation_url: resolveDocumentationUrl(record),
   };
 }
 

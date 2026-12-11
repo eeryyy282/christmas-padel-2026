@@ -11,9 +11,14 @@ import {
   upsertTeamSchema,
 } from '@/lib/validators';
 import { runAutoSyncQualifiersToBracket } from './bracket-sync';
+import { hasGroupMatchActivity, syncPoolGroupFixtures } from './group-fixture-sync';
 import { logAdminActionError, verifyAdminOrFailure, zodErrorToActionFailure } from './helpers';
 import { isKnockoutStage } from './knockout-cascade';
 import type { ActionResult } from './types';
+
+export type UpsertTeamResult = TeamRow & {
+  scheduleSyncedCount: number;
+};
 
 const MAX_POOL_SLOT = 8;
 
@@ -38,7 +43,7 @@ function pickFreeSlot(takenSlots: ReadonlySet<number>): number | null {
   return null;
 }
 
-export async function upsertTeamAction(input: unknown): Promise<ActionResult<TeamRow>> {
+export async function upsertTeamAction(input: unknown): Promise<ActionResult<UpsertTeamResult>> {
   const authCheck = await verifyAdminOrFailure('upsertTeamAction');
   if (!authCheck.ok) {
     return authCheck;
@@ -55,6 +60,57 @@ export async function upsertTeamAction(input: unknown): Promise<ActionResult<Tea
 
   try {
     const supabase = await createServerSupabaseClient();
+
+    let previousPoolId: string | null = null;
+    const staleOldPoolMatchIds: string[] = [];
+
+    if (data.id) {
+      const { data: existingTeam, error: existingError } = await supabase
+        .from('teams')
+        .select('id, tournament_id, pool_id')
+        .eq('id', data.id)
+        .maybeSingle();
+
+      if (existingError) {
+        logAdminActionError('upsertTeamAction', 'fetch_existing_team', userId, existingError, {
+          teamId: data.id,
+        });
+        return { ok: false, error: copy.errors.generic };
+      }
+      if (!existingTeam) {
+        return { ok: false, error: copy.errors.notFound };
+      }
+
+      previousPoolId = existingTeam.pool_id;
+
+      if (previousPoolId !== null && previousPoolId !== poolId) {
+        const { data: oldPoolMatches, error: oldMatchesError } = await supabase
+          .from('matches')
+          .select(MATCH_COLUMNS)
+          .eq('tournament_id', existingTeam.tournament_id)
+          .eq('pool_id', previousPoolId)
+          .eq('stage', 'group');
+
+        if (oldMatchesError) {
+          logAdminActionError(
+            'upsertTeamAction',
+            'fetch_old_pool_matches',
+            userId,
+            oldMatchesError,
+            { teamId: data.id, previousPoolId },
+          );
+          return { ok: false, error: copy.errors.generic };
+        }
+
+        const teamOldMatches = (oldPoolMatches ?? []).filter((match) =>
+          referencesTeam(match, data.id!),
+        );
+        if (teamOldMatches.some(hasGroupMatchActivity)) {
+          return { ok: false, error: copy.admin.actionErrors.cannotMoveScoredTeam };
+        }
+        staleOldPoolMatchIds.push(...teamOldMatches.map((match) => match.id));
+      }
+    }
 
     let resolvedSlot: number | null = data.slot_number ?? null;
 
@@ -102,6 +158,9 @@ export async function upsertTeamAction(input: unknown): Promise<ActionResult<Tea
       updated_at: new Date().toISOString(),
     };
 
+    let savedTeam: TeamRow;
+    const isNewTeam = !data.id;
+
     if (data.id) {
       const { data: updated, error: updateError } = await supabase
         .from('teams')
@@ -120,25 +179,64 @@ export async function upsertTeamAction(input: unknown): Promise<ActionResult<Tea
         return { ok: false, error: copy.errors.notFound };
       }
 
-      revalidateTournamentViews();
-      return { ok: true, data: updated };
+      for (const staleMatchId of staleOldPoolMatchIds) {
+        const { error: deleteStaleError } = await supabase
+          .from('matches')
+          .delete()
+          .eq('id', staleMatchId);
+
+        if (deleteStaleError) {
+          logAdminActionError(
+            'upsertTeamAction',
+            'delete_stale_old_pool_match',
+            userId,
+            deleteStaleError,
+            { teamId: data.id, staleMatchId },
+          );
+        }
+      }
+
+      savedTeam = updated;
+    } else {
+      const { data: inserted, error: insertError } = await supabase
+        .from('teams')
+        .insert({ tournament_id: data.tournament_id, ...payload })
+        .select(TEAM_COLUMNS)
+        .single();
+
+      if (insertError || !inserted) {
+        logAdminActionError('upsertTeamAction', 'insert', userId, insertError, {
+          tournamentId: data.tournament_id,
+        });
+        return { ok: false, error: copy.errors.generic };
+      }
+
+      savedTeam = inserted;
     }
 
-    const { data: inserted, error: insertError } = await supabase
-      .from('teams')
-      .insert({ tournament_id: data.tournament_id, ...payload })
-      .select(TEAM_COLUMNS)
-      .single();
-
-    if (insertError || !inserted) {
-      logAdminActionError('upsertTeamAction', 'insert', userId, insertError, {
-        tournamentId: data.tournament_id,
+    let scheduleSyncedCount = 0;
+    if (poolId !== null && (isNewTeam || previousPoolId !== poolId)) {
+      const syncOutcome = await syncPoolGroupFixtures({
+        supabase,
+        tournamentId: savedTeam.tournament_id,
+        poolId,
+        mode: 'sync_if_exists',
       });
-      return { ok: false, error: copy.errors.generic };
+      if (syncOutcome.ok) {
+        scheduleSyncedCount = syncOutcome.addedCount;
+      } else {
+        logAdminActionError(
+          'upsertTeamAction',
+          `sync_pool_fixtures_${syncOutcome.stage}`,
+          userId,
+          syncOutcome.error ?? syncOutcome.reason,
+          { teamId: savedTeam.id, poolId },
+        );
+      }
     }
 
     revalidateTournamentViews();
-    return { ok: true, data: inserted };
+    return { ok: true, data: { ...savedTeam, scheduleSyncedCount } };
   } catch (error: unknown) {
     logAdminActionError('upsertTeamAction', 'unexpected', userId, error);
     return { ok: false, error: copy.errors.generic };

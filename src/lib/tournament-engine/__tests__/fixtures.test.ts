@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MatchRow, PoolRow, TeamRow } from '@/lib/supabase/types';
-import { generateRoundRobinFixtures } from '../fixtures';
+import { computeMissingGroupFixtures, generateRoundRobinFixtures } from '../fixtures';
 
 const TOURNAMENT_ID = '00000000-0000-4000-8000-000000000001';
 
@@ -176,5 +176,119 @@ describe('generateRoundRobinFixtures — Circle-Method Dynamic N-Team Scheduler 
     expect(rerun.toInsert).toHaveLength(8);
     expect(rerun.toInsert[0]?.match_code).toBe('GRP-A-3');
     expect(rerun.toInsert[7]?.match_code).toBe('GRP-A-10');
+  });
+
+  it('computes only missing pairings when adding a 5th team, avoids code collisions across gaps, and returns empty when complete', () => {
+    const fourTeams = makePoolTeams(4);
+    const initialSix = generateRoundRobinFixtures({
+      tournamentId: TOURNAMENT_ID,
+      pool: POOL_A,
+      teams: fourTeams,
+      raceTo: 4,
+    }).toInsert;
+
+    const existingSixRows: MatchRow[] = initialSix.map((fixture, idx) => ({
+      id: `match-row-${idx + 1}`,
+      tournament_id: TOURNAMENT_ID,
+      stage: 'group',
+      pool_id: POOL_A.id,
+      match_code: fixture.match_code,
+      label: fixture.label,
+      court_name: null,
+      race_to: fixture.race_to ?? 4,
+      team_a_id: fixture.team_a_id ?? null,
+      team_b_id: fixture.team_b_id ?? null,
+      team_a_placeholder: fixture.team_a_placeholder ?? null,
+      team_b_placeholder: fixture.team_b_placeholder ?? null,
+      score_a: idx === 0 ? 4 : null,
+      score_b: idx === 0 ? 2 : null,
+      winner_team_id: idx === 0 ? (fixture.team_a_id ?? null) : null,
+      status: idx === 0 ? 'completed' : 'scheduled',
+      is_manual_override: false,
+      override_reason: null,
+      sort_order: fixture.sort_order ?? idx + 1,
+      updated_at: '2026-12-10T00:00:00Z',
+    }));
+
+    // 1. Already complete 4-team pool -> 0 missing fixtures
+    expect(
+      computeMissingGroupFixtures({
+        tournamentId: TOURNAMENT_ID,
+        pool: POOL_A,
+        teams: fourTeams,
+        existingMatches: existingSixRows,
+        raceTo: 4,
+      }),
+    ).toEqual([]);
+
+    // 2. Adding a 5th team produces exactly 4 new matches (GRP-A-7..GRP-A-10)
+    const fiveTeams = makePoolTeams(5);
+    const appendedFour = computeMissingGroupFixtures({
+      tournamentId: TOURNAMENT_ID,
+      pool: POOL_A,
+      teams: fiveTeams,
+      existingMatches: existingSixRows,
+      raceTo: 4,
+    });
+
+    expect(appendedFour).toHaveLength(4);
+    expect(appendedFour.map((fixture) => fixture.match_code)).toEqual([
+      'GRP-A-7',
+      'GRP-A-8',
+      'GRP-A-9',
+      'GRP-A-10',
+    ]);
+    expect(appendedFour.every((f) => f.team_a_id === 'team-A5' || f.team_b_id === 'team-A5')).toBe(
+      true,
+    );
+
+    // 3. Complete 5-team pool (6 existing + 4 appended) -> 0 missing fixtures
+    const allTenRows: MatchRow[] = [
+      ...existingSixRows,
+      ...appendedFour.map((fixture, idx) => ({
+        id: `match-row-new-${idx + 1}`,
+        tournament_id: TOURNAMENT_ID,
+        stage: 'group' as const,
+        pool_id: POOL_A.id,
+        match_code: fixture.match_code,
+        label: fixture.label,
+        court_name: null,
+        race_to: fixture.race_to ?? 4,
+        team_a_id: fixture.team_a_id ?? null,
+        team_b_id: fixture.team_b_id ?? null,
+        team_a_placeholder: fixture.team_a_placeholder ?? null,
+        team_b_placeholder: fixture.team_b_placeholder ?? null,
+        score_a: null,
+        score_b: null,
+        winner_team_id: null,
+        status: 'scheduled' as const,
+        is_manual_override: false,
+        override_reason: null,
+        sort_order: fixture.sort_order ?? 7 + idx,
+        updated_at: '2026-12-10T00:00:00Z',
+      })),
+    ];
+    expect(
+      computeMissingGroupFixtures({
+        tournamentId: TOURNAMENT_ID,
+        pool: POOL_A,
+        teams: fiveTeams,
+        existingMatches: allTenRows,
+        raceTo: 4,
+      }),
+    ).toEqual([]);
+
+    // 4. Gap in existing match codes (GRP-A-3 removed, leaving 1, 2, 4, 5, 6) -> starts safely at GRP-A-7
+    const withGap = existingSixRows.filter((row) => row.match_code !== 'GRP-A-3');
+    const healedFromGap = computeMissingGroupFixtures({
+      tournamentId: TOURNAMENT_ID,
+      pool: POOL_A,
+      teams: fourTeams,
+      existingMatches: withGap,
+      raceTo: 4,
+    });
+    expect(healedFromGap).toHaveLength(1);
+    expect(healedFromGap[0]?.match_code).toBe('GRP-A-7');
+    expect(healedFromGap[0]?.sort_order).toBe(7);
   });
 });

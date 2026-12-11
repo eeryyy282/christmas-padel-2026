@@ -323,15 +323,20 @@ export function PoolsTeamsManager({ snapshot, onOpenPoolScores }: PoolsTeamsMana
         return;
       }
 
+      const { scheduleSyncedCount, ...savedTeam } = result.data;
       setTeams((current) => {
-        const exists = current.some((team) => team.id === result.data.id);
+        const exists = current.some((team) => team.id === savedTeam.id);
         return exists
-          ? current.map((team) => (team.id === result.data.id ? result.data : team))
-          : [...current, result.data];
+          ? current.map((team) => (team.id === savedTeam.id ? savedTeam : team))
+          : [...current, savedTeam];
       });
       setTeamForm(null);
-      setBanner({ type: 'success', message: copy.admin.pools.teamSaved });
-      notify({ tone: 'success', message: copy.admin.pools.teamSaved });
+      const savedMessage =
+        scheduleSyncedCount > 0
+          ? formatMessage(copy.admin.pools.teamSavedAndSynced, { count: scheduleSyncedCount })
+          : copy.admin.pools.teamSaved;
+      setBanner({ type: 'success', message: savedMessage });
+      notify({ tone: 'success', message: savedMessage });
       router.refresh();
     });
   };

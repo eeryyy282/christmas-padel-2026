@@ -2,18 +2,11 @@
 
 import { revalidatePath } from 'next/cache';
 import { id as copy } from '@/i18n/id';
-import { parseRulesConfig } from '@/lib/public-helpers';
-import {
-  MATCH_COLUMNS,
-  POOL_COLUMNS,
-  TEAM_COLUMNS,
-  type AppSupabaseClient,
-} from '@/lib/queries/tournament-shared';
+import { MATCH_COLUMNS, type AppSupabaseClient } from '@/lib/queries/tournament-shared';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import type { MatchRow, MatchStatus } from '@/lib/supabase/types';
 import {
   detectDownstreamConflicts,
-  generateRoundRobinFixtures,
   validateKnockoutMatch,
   type BracketValidationErrorCode,
   type KnockoutMatchCode,
@@ -26,6 +19,7 @@ import {
   syncQualifiersToBracketSchema,
 } from '@/lib/validators';
 import { runAutoSyncQualifiersToBracket, type SyncQualifiersResult } from './bracket-sync';
+import { syncPoolGroupFixtures } from './group-fixture-sync';
 import { logAdminActionError, verifyAdminOrFailure, zodErrorToActionFailure } from './helpers';
 import {
   collectLockedDownstreamCodes,
@@ -125,95 +119,30 @@ export async function generatePoolRoundRobinAction(
 
   try {
     const supabase = await createServerSupabaseClient();
-
-    const { data: tournament, error: tournamentError } = await supabase
-      .from('tournaments')
-      .select('id, rules_config')
-      .eq('id', tournamentId)
-      .maybeSingle();
-
-    if (tournamentError) {
-      logAdminActionError(
-        'generatePoolRoundRobinAction',
-        'fetch_tournament',
-        userId,
-        tournamentError,
-      );
-      return { ok: false, error: copy.errors.generic };
-    }
-    if (!tournament) {
-      return { ok: false, error: copy.errors.notFound };
-    }
-
-    const { data: pool, error: poolError } = await supabase
-      .from('pools')
-      .select(POOL_COLUMNS)
-      .eq('id', poolId)
-      .eq('tournament_id', tournamentId)
-      .maybeSingle();
-
-    if (poolError) {
-      logAdminActionError('generatePoolRoundRobinAction', 'fetch_pool', userId, poolError, {
-        poolId,
-      });
-      return { ok: false, error: copy.errors.generic };
-    }
-    if (!pool) {
-      return { ok: false, error: copy.errors.notFound };
-    }
-
-    const { data: poolTeams, error: teamsError } = await supabase
-      .from('teams')
-      .select(TEAM_COLUMNS)
-      .eq('pool_id', poolId);
-
-    if (teamsError) {
-      logAdminActionError('generatePoolRoundRobinAction', 'fetch_teams', userId, teamsError, {
-        poolId,
-      });
-      return { ok: false, error: copy.errors.generic };
-    }
-
-    const teams = poolTeams ?? [];
-    if (teams.length < 2) {
-      return { ok: false, error: copy.admin.actionErrors.needTwoTeams };
-    }
-
-    const existing = await loadTournamentMatches(supabase, tournamentId);
-    if (!existing.ok) {
-      logAdminActionError(
-        'generatePoolRoundRobinAction',
-        'fetch_existing_matches',
-        userId,
-        existing.error,
-        { poolId },
-      );
-      return { ok: false, error: copy.errors.generic };
-    }
-
-    const rules = parseRulesConfig(tournament.rules_config);
-    const plan = generateRoundRobinFixtures({
+    const outcome = await syncPoolGroupFixtures({
+      supabase,
       tournamentId,
-      pool,
-      teams,
-      existingMatches: existing.matches,
-      raceTo: rules.group_race_to,
+      poolId,
+      mode: 'generate',
     });
 
-    if (plan.toInsert.length > 0) {
-      const { error: insertError } = await supabase.from('matches').insert(plan.toInsert);
-      if (insertError) {
-        logAdminActionError('generatePoolRoundRobinAction', 'insert', userId, insertError, {
-          poolId,
-        });
-        return { ok: false, error: copy.errors.generic };
+    if (!outcome.ok) {
+      if (outcome.reason === 'not_found') {
+        return { ok: false, error: copy.errors.notFound };
       }
+      if (outcome.reason === 'need_two_teams') {
+        return { ok: false, error: copy.admin.actionErrors.needTwoTeams };
+      }
+      logAdminActionError('generatePoolRoundRobinAction', outcome.stage, userId, outcome.error, {
+        poolId,
+      });
+      return { ok: false, error: copy.errors.generic };
     }
 
     revalidateTournamentViews();
     return {
       ok: true,
-      data: { insertedCount: plan.toInsert.length, totalCount: plan.allFixtureCodes.length },
+      data: { insertedCount: outcome.addedCount, totalCount: outcome.totalCount },
     };
   } catch (error: unknown) {
     logAdminActionError('generatePoolRoundRobinAction', 'unexpected', userId, error, { poolId });

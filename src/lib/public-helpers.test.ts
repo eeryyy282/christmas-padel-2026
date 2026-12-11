@@ -8,6 +8,7 @@ import {
   buildTeamsByIdMap,
   classifyRundownPhase,
   compareRundownItemsChronologically,
+  DEFAULT_DOCUMENTATION_URL,
   DEFAULT_RULES_ANNOUNCEMENT,
   extractMatchNumber,
   filterPoolsByTeamSearch,
@@ -25,6 +26,7 @@ import {
   parsePoolParam,
   parseRulesConfig,
   parseTabParam,
+  resolveDocumentationUrl,
   resolveEffectiveRundownItems,
   resolveMatchTeamDisplay,
   resolveTeamDisplayLines,
@@ -99,7 +101,7 @@ describe('public view helpers', () => {
       final_race_to: 6,
       golden_point: true,
       announcement: DEFAULT_RULES_ANNOUNCEMENT,
-      documentation_url: null,
+      documentation_url: DEFAULT_DOCUMENTATION_URL,
     });
 
     const parsedPartial = parseRulesConfig({
@@ -360,6 +362,22 @@ describe('public view helpers', () => {
     expect(normalizeExternalUrl('data:text/html,<script>alert(1)</script>')).toBeNull();
     expect(normalizeExternalUrl('drive.google.com/folders/missing-scheme')).toBeNull();
     expect(normalizeExternalUrl('not a url')).toBeNull();
+
+    // resolveDocumentationUrl defaults to official Drive link when unset/undefined, while honoring explicit clears or custom URLs
+    expect(resolveDocumentationUrl(undefined)).toBe(DEFAULT_DOCUMENTATION_URL);
+    expect(resolveDocumentationUrl(null)).toBe(DEFAULT_DOCUMENTATION_URL);
+    expect(resolveDocumentationUrl({})).toBe(DEFAULT_DOCUMENTATION_URL);
+    expect(resolveDocumentationUrl({ documentation_url: undefined })).toBe(
+      DEFAULT_DOCUMENTATION_URL,
+    );
+    expect(resolveDocumentationUrl({ documentation_url: null })).toBeNull();
+    expect(resolveDocumentationUrl({ documentation_url: '' })).toBeNull();
+    expect(
+      resolveDocumentationUrl({
+        documentation_url: '  https://drive.google.com/drive/folders/custom123  ',
+      }),
+    ).toBe('https://drive.google.com/drive/folders/custom123');
+    expect(resolveDocumentationUrl({ documentation_url: 'javascript:alert(1)' })).toBeNull();
   });
 
   it('deduplicates identical team and player names while keeping distinct team nicknames', () => {

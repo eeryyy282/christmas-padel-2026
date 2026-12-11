@@ -21,7 +21,12 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { id as copy } from '@/i18n/id';
-import { buildTabUrl, parseTabParam, type PublicTabKey } from '@/lib/public-helpers';
+import {
+  buildTabUrl,
+  parseTabParam,
+  resolveDocumentationUrl,
+  type PublicTabKey,
+} from '@/lib/public-helpers';
 import { BracketView } from './bracket-view';
 import { EventHeader } from './event-header';
 import { PoolsView } from './pools-view';
@@ -66,7 +71,7 @@ export function PublicTournamentShell({ initialTab }: PublicTournamentShellProps
   const backdropPointerDownRef = useRef(false);
 
   activeTabRef.current = activeTab;
-  const documentationUrl = rulesConfig.documentation_url;
+  const documentationUrl = resolveDocumentationUrl(rulesConfig);
 
   const openDocsModal = useCallback(() => {
     backdropPointerDownRef.current = false;

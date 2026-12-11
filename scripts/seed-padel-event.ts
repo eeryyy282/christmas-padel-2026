@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config as loadDotenv } from 'dotenv';
 import { createClient } from '@supabase/supabase-js';
-import { DEFAULT_RULES_ANNOUNCEMENT } from '../src/lib/public-helpers';
+import { DEFAULT_DOCUMENTATION_URL, DEFAULT_RULES_ANNOUNCEMENT } from '../src/lib/public-helpers';
 import type { Database, Json, MatchStage, RulesConfig } from '../src/lib/supabase/types';
 
 export interface RundownSeedItem {
@@ -41,6 +41,7 @@ export const DEFAULT_RULES_CONFIG: RulesConfig = {
   third_place_race_to: 4,
   final_race_to: 6,
   golden_point: true,
+  documentation_url: DEFAULT_DOCUMENTATION_URL,
   announcement: DEFAULT_RULES_ANNOUNCEMENT,
 };
 

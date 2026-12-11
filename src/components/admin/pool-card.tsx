@@ -30,6 +30,31 @@ export function expectedFixtureCount(teamCount: number): number {
   return teamCount < 2 ? 0 : (teamCount * (teamCount - 1)) / 2;
 }
 
+export function countMissingPoolFixtures(
+  teams: readonly TeamRow[],
+  poolMatches: readonly MatchRow[],
+): { expectedTotal: number; missingCount: number } {
+  const expectedTotal = expectedFixtureCount(teams.length);
+  if (expectedTotal === 0) {
+    return { expectedTotal: 0, missingCount: 0 };
+  }
+
+  const teamIds = new Set(teams.map((team) => team.id));
+  const coveredPairs = new Set<string>();
+  for (const match of poolMatches) {
+    const a = match.team_a_id;
+    const b = match.team_b_id;
+    if (a && b && a !== b && teamIds.has(a) && teamIds.has(b)) {
+      coveredPairs.add(a < b ? `${a}::${b}` : `${b}::${a}`);
+    }
+  }
+
+  return {
+    expectedTotal,
+    missingCount: Math.max(0, expectedTotal - coveredPairs.size),
+  };
+}
+
 const ICON_BUTTON_CLASS =
   'inline-flex h-11 min-h-[44px] w-11 shrink-0 items-center justify-center rounded border border-white/15 bg-court-navy-elevated text-slate-200 transition-colors hover:border-optic-lime hover:text-optic-lime focus-visible:outline-2 focus-visible:outline-optic-lime';
 
@@ -61,8 +86,7 @@ export function PoolCard({
   const completedCount = poolMatches.filter(
     (match) => match.status === 'completed' || match.status === 'walkover',
   ).length;
-  const expectedTotal = expectedFixtureCount(teams.length);
-  const missingCount = Math.max(0, expectedTotal - poolMatches.length);
+  const { expectedTotal, missingCount } = countMissingPoolFixtures(teams, poolMatches);
   const progressPercent =
     poolMatches.length > 0 ? Math.round((completedCount / poolMatches.length) * 100) : 0;
 

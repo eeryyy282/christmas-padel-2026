@@ -20,7 +20,7 @@ export function SponsorsSection() {
           </div>
         </div>
 
-        <ul className="mt-5 grid grid-cols-3 gap-2.5 sm:grid-cols-4 sm:gap-3 md:grid-cols-7 lg:grid-cols-7">
+        <ul className="mt-5 grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-7 lg:grid-cols-7">
           {OFFICIAL_SPONSORS.map((sponsor) => (
             <li
               key={sponsor.id}
