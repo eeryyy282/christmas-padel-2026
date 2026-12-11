@@ -361,7 +361,7 @@ export function BracketView() {
                     type="button"
                     aria-pressed={isSelected}
                     onClick={() => setMobileStage(stage.key)}
-                    className={`relative min-h-[44px] rounded px-3 py-2 text-xs font-semibold transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-court-blue ${
+                    className={`relative min-h-[44px] rounded px-2 py-2 text-xs font-semibold leading-snug transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-court-blue sm:px-3 ${
                       isSelected
                         ? 'text-white'
                         : 'bg-surface-elevated text-ink-muted hover:text-ink'

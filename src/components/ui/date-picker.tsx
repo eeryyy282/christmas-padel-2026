@@ -141,7 +141,7 @@ export function DatePicker({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute left-0 top-[calc(100%+6px)] z-50 w-72 rounded-md border border-border bg-surface-elevated p-3 shadow-lg sm:w-80"
+            className="absolute left-0 top-[calc(100%+6px)] z-50 w-[min(18rem,calc(100vw-2rem))] rounded-md border border-border bg-surface-elevated p-3 shadow-lg sm:w-80"
           >
             {/* Month Header */}
             <div className="mb-2.5 flex items-center justify-between rounded bg-court-navy px-2 py-1.5 text-white">

@@ -336,7 +336,7 @@ export function RundownView() {
                 >
                   <div className="flex flex-col gap-3 md:grid md:grid-cols-[192px_1fr_auto] md:items-start md:gap-5">
                     {/* Time Window & Duration Block */}
-                    <div className="flex items-center justify-between gap-2 md:block">
+                    <div className="flex flex-wrap items-center justify-between gap-2 md:block">
                       <div>
                         <div className="font-scoreboard text-sm font-bold text-pine">
                           {formatTimeWindowWib(item.start_time, item.end_time, copy.common.wib)}
@@ -385,7 +385,7 @@ export function RundownView() {
                       {item.area_court || item.pic ? (
                         <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
                           {item.area_court ? (
-                            <span className="inline-flex h-6 items-center gap-1.5 rounded border border-border-subtle bg-surface-subtle px-2.5 font-medium leading-none text-ink">
+                            <span className="inline-flex min-h-6 max-w-full items-center gap-1.5 rounded border border-border-subtle bg-surface-subtle px-2.5 py-1 font-medium leading-snug whitespace-normal break-words text-ink">
                               <MapPin
                                 aria-hidden="true"
                                 className="h-3.5 w-3.5 shrink-0 text-pine"
@@ -394,7 +394,7 @@ export function RundownView() {
                             </span>
                           ) : null}
                           {item.pic ? (
-                            <span className="inline-flex h-6 items-center gap-1.5 rounded border border-border-subtle bg-surface-subtle px-2.5 leading-none text-ink-muted">
+                            <span className="inline-flex min-h-6 max-w-full items-center gap-1.5 rounded border border-border-subtle bg-surface-subtle px-2.5 py-1 leading-snug whitespace-normal break-words text-ink-muted">
                               <User
                                 aria-hidden="true"
                                 className="h-3.5 w-3.5 shrink-0 text-ink-muted"

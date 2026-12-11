@@ -191,7 +191,7 @@ export function PoolCard({
                       key={team.id}
                       className="space-y-2.5 rounded-md border border-border-subtle bg-surface-subtle/60 p-3"
                     >
-                      <div className="flex items-start justify-between gap-2.5">
+                      <div className="flex flex-col gap-2 min-[380px]:flex-row min-[380px]:items-start min-[380px]:justify-between">
                         <div className="flex min-w-0 flex-1 items-start gap-2">
                           <span className="font-scoreboard mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded bg-court-navy text-xs font-bold text-optic-lime">
                             {entry.rank}

@@ -140,7 +140,7 @@ export function TimePicker({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-            className={`absolute top-[calc(100%+6px)] z-50 w-64 rounded-md border border-border bg-surface-elevated p-3 shadow-lg ${
+            className={`absolute top-[calc(100%+6px)] z-50 w-[min(16rem,calc(100vw-2rem))] rounded-md border border-border bg-surface-elevated p-3 shadow-lg ${
               align === 'right'
                 ? 'right-0'
                 : align === 'responsive-right'

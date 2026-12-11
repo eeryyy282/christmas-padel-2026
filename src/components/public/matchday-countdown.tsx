@@ -44,8 +44,8 @@ export function MatchdayCountdown({
 
   if (hasOngoingSession) {
     return (
-      <div className="inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded border border-champagne/45 bg-pine-elevated px-3 text-xs font-bold text-champagne">
-        <span className="relative flex h-2 w-2">
+      <div className="inline-flex min-h-8 max-w-full items-center gap-2 rounded border border-champagne/45 bg-pine-elevated px-3 py-1 text-xs font-bold leading-snug whitespace-normal break-words text-champagne">
+        <span className="relative flex h-2 w-2 shrink-0">
           <span
             aria-hidden="true"
             className="animate-live-radar absolute inline-flex h-full w-full rounded-full bg-champagne"
@@ -63,8 +63,8 @@ export function MatchdayCountdown({
 
   if (allSessionsCompleted) {
     return (
-      <div className="inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded border border-pine-border bg-pine-elevated px-3 text-xs font-semibold text-stone-200">
-        <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5 text-champagne" />
+      <div className="inline-flex min-h-8 max-w-full items-center gap-2 rounded border border-pine-border bg-pine-elevated px-3 py-1 text-xs font-semibold leading-snug whitespace-normal break-words text-stone-200">
+        <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-champagne" />
         <span>{copy.header.countdown.eventCompleted}</span>
       </div>
     );
@@ -73,8 +73,8 @@ export function MatchdayCountdown({
   // Hydration-safe static badge prior to client mount (identical h-8 height to live timer)
   if (nowMs === null || targetMs === null) {
     return (
-      <div className="inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded border border-pine-border bg-pine-elevated px-3 text-xs font-semibold text-stone-200">
-        <Timer aria-hidden="true" className="h-3.5 w-3.5 text-champagne" />
+      <div className="inline-flex min-h-8 max-w-full items-center gap-2 rounded border border-pine-border bg-pine-elevated px-3 py-1 text-xs font-semibold leading-snug whitespace-normal break-words text-stone-200">
+        <Timer aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-champagne" />
         <span>
           {copy.header.countdown.kickoffPrefix} ·{' '}
           <span className="font-scoreboard-inline font-bold text-white">
@@ -88,8 +88,8 @@ export function MatchdayCountdown({
   const parts = computeCountdownParts(targetMs, nowMs);
   if (parts.isReached) {
     return (
-      <div className="inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded border border-champagne/35 bg-pine-elevated px-3 text-xs font-semibold text-white">
-        <span className="relative flex h-2 w-2">
+      <div className="inline-flex min-h-8 max-w-full items-center gap-2 rounded border border-champagne/35 bg-pine-elevated px-3 py-1 text-xs font-semibold leading-snug whitespace-normal break-words text-white">
+        <span className="relative flex h-2 w-2 shrink-0">
           <span
             aria-hidden="true"
             className="animate-live-radar absolute inline-flex h-full w-full rounded-full bg-champagne"
@@ -115,7 +115,7 @@ export function MatchdayCountdown({
     <div
       role="timer"
       aria-label={copy.header.countdown.upcomingLabel}
-      className="inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded border border-pine-border bg-pine-elevated px-2.5 [overflow-anchor:none] sm:gap-2.5 sm:px-3"
+      className="inline-flex h-8 max-w-full shrink-0 items-center gap-2 overflow-x-auto whitespace-nowrap rounded border border-pine-border bg-pine-elevated px-2.5 [overflow-anchor:none] sm:gap-2.5 sm:px-3"
     >
       <span className="hidden items-center gap-1.5 text-xs font-semibold text-stone-200 sm:inline-flex">
         <Timer aria-hidden="true" className="h-3.5 w-3.5 text-champagne" />

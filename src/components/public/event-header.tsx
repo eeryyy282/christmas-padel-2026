@@ -203,7 +203,7 @@ export function EventHeader({ onOpenFullRules }: EventHeaderProps) {
 
             {/* Countdown + Refined Festive Category Badge */}
             <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
-              <span className="inline-flex h-8 items-center gap-1.5 rounded border border-berry-border bg-berry-tint px-2.5 text-xs font-bold leading-none text-berry">
+              <span className="inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-md border border-berry-border bg-berry-tint px-2.5 py-1 text-xs font-bold leading-snug whitespace-normal break-words text-berry">
                 <Award aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
                 <span>{categoryBadgeLabel}</span>
               </span>

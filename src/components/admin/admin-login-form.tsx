@@ -124,7 +124,7 @@ export function AdminLoginForm({
               <p className="text-xs font-bold tracking-wide text-champagne">
                 {copy.admin.login.showcaseSummary}
               </p>
-              <span className="inline-flex h-6 items-center gap-1 rounded border border-berry-border bg-berry-tint px-2 text-[11px] font-bold leading-none text-berry">
+              <span className="inline-flex min-h-6 max-w-full items-center gap-1 rounded-md border border-berry-border bg-berry-tint px-2 py-1 text-[11px] font-bold leading-snug whitespace-normal break-words text-berry">
                 <Award aria-hidden="true" className="h-3 w-3 shrink-0" />
                 <span>{categoryBadgeLabel}</span>
               </span>
@@ -208,13 +208,13 @@ export function AdminLoginForm({
           </div>
 
           {/* Mobile Mini Tournament Showcase + Visible Court Art */}
-          <div className="grid grid-cols-[1fr_132px] items-center gap-3 rounded-lg border border-pine-border bg-pine-elevated p-3.5 sm:grid-cols-[1fr_168px]">
+          <div className="grid grid-cols-1 items-center gap-3 rounded-lg border border-pine-border bg-pine-elevated p-3.5 min-[380px]:grid-cols-[minmax(0,1fr)_120px] sm:grid-cols-[minmax(0,1fr)_168px]">
             <div className="min-w-0 space-y-1.5">
-              <span className="inline-flex h-5 items-center gap-1 rounded border border-berry-border bg-berry-tint px-1.5 text-[10px] font-bold leading-none text-berry">
+              <span className="inline-flex min-h-5 max-w-full items-center gap-1 rounded border border-berry-border bg-berry-tint px-2 py-0.5 text-[10px] font-bold leading-snug whitespace-normal break-words text-berry">
                 <Award aria-hidden="true" className="h-2.5 w-2.5 shrink-0" />
-                <span className="truncate">{categoryBadgeLabel}</span>
+                <span>{categoryBadgeLabel}</span>
               </span>
-              <div className="truncate font-heading text-sm font-bold text-white sm:text-base">
+              <div className="font-heading text-sm font-bold leading-snug text-white sm:text-base">
                 {tournamentSummary.title}
               </div>
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-stone-200">
@@ -249,12 +249,12 @@ export function AdminLoginForm({
         {/* Refined Elevated White Login Card */}
         <section className="mx-auto my-auto w-full max-w-md rounded-xl border border-border bg-surface-elevated p-6 shadow-sm sm:p-8">
           <div className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-surface-subtle">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-subtle">
                 <PadelRacketEmblem variant="light" className="h-7 w-7" />
               </div>
 
-              <span className="inline-flex h-7 items-center gap-1.5 rounded border border-berry-border bg-berry-tint px-2.5 text-xs font-bold leading-none text-berry">
+              <span className="inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-md border border-berry-border bg-berry-tint px-2.5 py-1 text-xs font-bold leading-snug whitespace-normal break-words text-berry">
                 <Award aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
                 <span>{categoryBadgeLabel}</span>
               </span>

@@ -440,7 +440,7 @@ export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
                     <div
                       role="status"
                       aria-live="polite"
-                      className="flex h-11 items-center justify-between gap-2 rounded border border-pine bg-pine px-3.5 text-white"
+                      className="flex min-h-11 flex-wrap items-center justify-between gap-2 rounded border border-pine bg-pine px-3.5 py-2 text-white"
                     >
                       <span className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-200">
                         <Eye aria-hidden="true" className="h-3.5 w-3.5 text-champagne" />
@@ -594,7 +594,7 @@ export function EventSettingsForm({ tournament }: EventSettingsFormProps) {
               <h3 className="text-xs font-bold tracking-tight text-white">
                 {copy.admin.settings.announcement.sectionHeading}
               </h3>
-              <span className="inline-flex h-5 items-center rounded border border-berry-border bg-berry-tint px-2 text-[10px] font-bold leading-none text-berry">
+              <span className="inline-flex min-h-5 max-w-full items-center rounded border border-berry-border bg-berry-tint px-2 py-0.5 text-[10px] font-bold leading-snug whitespace-normal break-words text-berry">
                 {copy.admin.settings.announcement.sectionBadge}
               </span>
             </div>

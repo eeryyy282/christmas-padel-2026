@@ -215,10 +215,10 @@ export function AdminShell({ session, snapshotResult, initialTab }: AdminShellPr
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2.5 sm:justify-end">
-            <div className="inline-flex h-9 items-center gap-2 rounded border border-white/15 bg-court-navy-elevated px-2.5 text-xs">
-              <span className="font-semibold text-white">{session.profile.full_name}</span>
+            <div className="inline-flex min-h-9 min-w-0 max-w-full items-center gap-2 rounded border border-white/15 bg-court-navy-elevated px-2.5 py-1 text-xs">
+              <span className="truncate font-semibold text-white">{session.profile.full_name}</span>
               <span
-                className={`inline-flex h-5 items-center justify-center rounded px-2 text-[10px] leading-none ${
+                className={`inline-flex h-5 shrink-0 items-center justify-center rounded px-2 text-[10px] leading-none ${
                   isSuperAdmin
                     ? 'bg-optic-lime font-bold text-court-navy'
                     : 'border border-white/15 bg-court-navy font-medium text-slate-200'

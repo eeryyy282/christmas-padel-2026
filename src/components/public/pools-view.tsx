@@ -105,7 +105,7 @@ function ColumnLegendPopover() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute right-0 top-[calc(100%+6px)] z-30 w-80 rounded-md border border-border bg-surface-elevated p-3.5 shadow-lg"
+            className="absolute right-0 top-[calc(100%+6px)] z-30 w-[min(20rem,calc(100vw-2rem))] rounded-md border border-border bg-surface-elevated p-3.5 shadow-lg"
           >
             <div className="mb-2.5 border-b border-border-subtle pb-1.5 text-xs font-bold text-ink">
               {copy.pools.infoPopoverTitle}
@@ -165,15 +165,15 @@ function PoolCard({
     <article className="flex flex-col overflow-hidden rounded-md border border-border bg-surface-elevated transition-all duration-150 ease-out hover:border-pine/45 hover:shadow-xs">
       {/* Deep Pine Emerald Header + 3px Champagne Gold Completion Progress Bar */}
       <header className="bg-pine text-white">
-        <div className="flex items-center justify-between gap-2 px-4 py-3">
-          <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+          <div className="flex min-w-0 items-center gap-2.5">
             <span
               aria-hidden="true"
               className="font-heading inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border border-pine-border bg-pine-elevated text-xs font-bold leading-none text-champagne"
             >
               {pool.code}
             </span>
-            <h3 className="text-sm font-bold tracking-wide text-white">{pool.name}</h3>
+            <h3 className="truncate text-sm font-bold tracking-wide text-white">{pool.name}</h3>
           </div>
 
           <span
@@ -415,8 +415,8 @@ function PoolCard({
                           key={match.id}
                           className="rounded border border-border-subtle bg-surface-subtle px-2.5 py-2"
                         >
-                          <div className="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
-                            <div className="flex items-center gap-1.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
+                            <div className="flex min-w-0 items-center gap-1.5">
                               <span className="font-scoreboard-inline font-semibold text-ink">
                                 {match.match_code}
                               </span>
@@ -556,26 +556,26 @@ export function PoolsView() {
 
             {/* Official Direct Qualification Tags: [1] Juara Pool | 8 Besar & [2] Runner-Up | 8 Besar */}
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="inline-flex items-stretch divide-x divide-border overflow-hidden rounded-md border border-border bg-surface-elevated font-semibold">
+              <span className="inline-flex max-w-full items-stretch divide-x divide-border overflow-hidden rounded-md border border-border bg-surface-elevated font-semibold">
                 <span className="inline-flex items-center gap-2 px-2.5 py-1.5 text-ink">
                   <span className="font-scoreboard inline-flex h-5 w-5 shrink-0 items-center justify-center rounded bg-pine text-xs font-bold leading-none text-champagne">
                     1
                   </span>
-                  <span className="leading-none">{copy.pools.pathway.winnerBadge}</span>
+                  <span className="leading-snug">{copy.pools.pathway.winnerBadge}</span>
                 </span>
-                <span className="inline-flex items-center bg-surface-subtle px-2.5 py-1.5 font-bold leading-none text-pine">
+                <span className="inline-flex items-center bg-surface-subtle px-2.5 py-1.5 font-bold leading-snug text-pine">
                   {copy.pools.pathway.winnerTarget}
                 </span>
               </span>
 
-              <span className="inline-flex items-stretch divide-x divide-amber-200 overflow-hidden rounded-md border border-amber-200 bg-surface-elevated font-semibold">
+              <span className="inline-flex max-w-full items-stretch divide-x divide-amber-200 overflow-hidden rounded-md border border-amber-200 bg-surface-elevated font-semibold">
                 <span className="inline-flex items-center gap-2 bg-amber-50/45 px-2.5 py-1.5 text-ink">
                   <span className="font-scoreboard inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-amber-300 bg-amber-100 text-xs font-bold leading-none text-amber-900">
                     2
                   </span>
-                  <span className="leading-none">{copy.pools.pathway.runnerUpBadge}</span>
+                  <span className="leading-snug">{copy.pools.pathway.runnerUpBadge}</span>
                 </span>
-                <span className="inline-flex items-center bg-amber-100/80 px-2.5 py-1.5 font-bold leading-none text-amber-900">
+                <span className="inline-flex items-center bg-amber-100/80 px-2.5 py-1.5 font-bold leading-snug text-amber-900">
                   {copy.pools.pathway.runnerUpTarget}
                 </span>
               </span>
@@ -584,7 +584,7 @@ export function PoolsView() {
 
           {/* Quick Search (type="text" + role="searchbox" -> single custom X clear button only) + Legend Popover */}
           <div className="flex items-center gap-2">
-            <search className="relative flex-1 sm:w-64 lg:w-72">
+            <search className="relative min-w-0 flex-1 sm:w-64 lg:w-72">
               <label htmlFor={searchInputId} className="sr-only">
                 {copy.pools.searchAriaLabel}
               </label>

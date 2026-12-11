@@ -45,12 +45,12 @@ export function RulesView() {
     <section aria-labelledby={headingId} className="space-y-6">
       {/* Editorial Rulebook Masthead */}
       <div className="court-header-pattern overflow-hidden rounded-md border border-pine-border text-white">
-        <div className="border-t-4 border-t-champagne px-5 py-5 sm:px-6 sm:py-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs font-bold tracking-wide text-champagne">
+        <div className="border-t-4 border-t-champagne px-4 py-5 sm:px-6 sm:py-6">
+          <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <span className="min-w-0 text-xs font-bold tracking-wide text-champagne">
               {copy.rules.eyebrow}
             </span>
-            <span className="inline-flex h-7 items-center gap-1.5 rounded border border-berry-border bg-berry-tint px-2.5 text-xs font-bold leading-none text-berry">
+            <span className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-berry-border bg-berry-tint px-2.5 py-1 text-xs font-bold leading-snug whitespace-normal break-words text-berry">
               <Award aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
               <span>{announcement.categoryLabel}</span>
             </span>
@@ -72,19 +72,19 @@ export function RulesView() {
       </div>
 
       {/* Section 01: Kategori & Format Pertandingan */}
-      <article className="space-y-4 rounded-md border border-border bg-surface-elevated p-5 sm:p-6">
+      <article className="space-y-4 rounded-md border border-border bg-surface-elevated p-4 sm:p-6">
         <SectionHeader number={copy.rules.sectionOne.number} title={copy.rules.sectionOne.title} />
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {/* Category & Pool Division Card */}
-          <div className="flex flex-col justify-between rounded-md border border-berry-border bg-berry-tint/65 p-4">
+          <div className="flex min-w-0 flex-col justify-between rounded-md border border-berry-border bg-berry-tint/65 p-4">
             <div className="space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-berry">
+              <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-bold text-berry">
                   <Users aria-hidden="true" className="h-4 w-4 shrink-0" />
                   <span>{copy.rules.sectionOne.poolFormatCardLabel}</span>
                 </span>
-                <span className="inline-flex h-6 items-center rounded border border-berry-border bg-white px-2 text-[11px] font-bold text-berry">
+                <span className="inline-flex max-w-full items-center rounded-md border border-berry-border bg-white px-2.5 py-1 text-xs font-semibold leading-snug whitespace-normal break-words text-berry">
                   {announcement.categoryLabel}
                 </span>
               </div>
@@ -100,20 +100,20 @@ export function RulesView() {
           </div>
 
           {/* Scoring Scheme (Race-To) Card */}
-          <div className="flex flex-col justify-between rounded-md border border-border bg-surface-subtle p-4">
+          <div className="flex min-w-0 flex-col justify-between rounded-md border border-border bg-surface-subtle p-4">
             <div>
               <div className="flex items-center gap-1.5 text-xs font-bold text-pine">
                 <Trophy aria-hidden="true" className="h-4 w-4 shrink-0" />
                 <span>{copy.rules.sectionOne.scoringCardLabel}</span>
               </div>
 
-              <div className="mt-3 grid grid-cols-2 gap-2">
+              <div className="mt-3 grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
                 {stageChips.map((chip) => (
                   <div
                     key={chip.label}
-                    className="rounded border border-border bg-surface-elevated px-3 py-2"
+                    className="min-w-0 rounded border border-border bg-surface-elevated px-3 py-2"
                   >
-                    <div className="truncate text-[11px] font-medium text-ink-muted">
+                    <div className="text-[11px] font-medium leading-snug text-ink-muted">
                       {chip.label}
                     </div>
                     <div className="mt-0.5 text-xs font-bold text-ink">
@@ -125,7 +125,7 @@ export function RulesView() {
               </div>
             </div>
 
-            <div className="mt-2.5 flex items-center justify-between rounded border border-pine bg-pine px-3.5 py-2.5 text-white">
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded border border-pine bg-pine px-3.5 py-2.5 text-white">
               <span className="text-xs font-bold text-white">
                 {copy.rules.sectionOne.finalStageLabel}
               </span>
@@ -139,14 +139,14 @@ export function RulesView() {
           </div>
 
           {/* Golden Point & Deciding Service Card */}
-          <div className="rounded-md border border-border bg-surface-elevated p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-pine">
+          <div className="min-w-0 rounded-md border border-border bg-surface-elevated p-4">
+            <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-bold text-pine">
                 <Zap aria-hidden="true" className="h-4 w-4 shrink-0" />
                 <span>{copy.rules.sectionOne.servicePointCardLabel}</span>
               </span>
               <span
-                className={`inline-flex h-6 items-center rounded px-2 text-[11px] font-bold leading-none ${
+                className={`inline-flex max-w-full items-center rounded-md px-2.5 py-1 text-[11px] font-bold leading-snug whitespace-normal break-words ${
                   rulesConfig.golden_point
                     ? 'bg-pine text-champagne'
                     : 'border border-border bg-surface-subtle text-ink-muted'
@@ -176,7 +176,7 @@ export function RulesView() {
       </article>
 
       {/* Section 02: Penentuan Pemenang & Klasemen Pool */}
-      <article className="space-y-4 rounded-md border border-border bg-surface-elevated p-5 sm:p-6">
+      <article className="space-y-4 rounded-md border border-border bg-surface-elevated p-4 sm:p-6">
         <SectionHeader number={copy.rules.sectionTwo.number} title={copy.rules.sectionTwo.title} />
 
         <p className="text-sm text-ink-muted">{copy.rules.sectionTwo.subtitle}</p>
@@ -185,14 +185,14 @@ export function RulesView() {
           {copy.rules.sectionTwo.steps.map((step) => (
             <li
               key={step.rank}
-              className="flex flex-col justify-between rounded-md border border-border bg-surface-subtle p-4"
+              className="flex min-w-0 flex-col justify-between rounded-md border border-border bg-surface-subtle p-4"
             >
               <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-scoreboard inline-flex h-7 w-7 items-center justify-center rounded bg-pine text-xs font-bold leading-none text-champagne">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-scoreboard inline-flex h-7 w-7 shrink-0 items-center justify-center rounded bg-pine text-xs font-bold leading-none text-champagne">
                     {step.rank}
                   </span>
-                  <span className="inline-flex h-6 items-center rounded border border-border bg-surface-elevated px-2 text-[11px] font-semibold text-ink-muted">
+                  <span className="inline-flex min-h-6 max-w-full items-center rounded border border-border bg-surface-elevated px-2 py-1 text-[11px] font-semibold leading-snug whitespace-normal break-words text-ink-muted">
                     {step.badge}
                   </span>
                 </div>
@@ -210,8 +210,8 @@ export function RulesView() {
             <span>{copy.rules.sectionTwo.formulaHeading}</span>
           </div>
 
-          <div className="mt-2.5 overflow-x-auto rounded border border-pine-border bg-pine-elevated px-4 py-3">
-            <code className="font-scoreboard text-sm font-bold whitespace-nowrap text-champagne sm:text-base">
+          <div className="mt-2.5 rounded border border-pine-border bg-pine-elevated px-3.5 py-3 sm:px-4">
+            <code className="font-scoreboard block text-xs font-bold leading-relaxed whitespace-normal break-words text-champagne sm:text-base">
               {copy.rules.sectionTwo.formulaText}
             </code>
           </div>
@@ -226,7 +226,7 @@ export function RulesView() {
       </article>
 
       {/* Section 03: Ketentuan Peserta & Pendaftaran */}
-      <article className="space-y-4 rounded-md border border-border bg-surface-elevated p-5 sm:p-6">
+      <article className="space-y-4 rounded-md border border-border bg-surface-elevated p-4 sm:p-6">
         <SectionHeader
           number={copy.rules.sectionThree.number}
           title={copy.rules.sectionThree.title}
@@ -252,7 +252,7 @@ export function RulesView() {
       </article>
 
       {/* Section 04: Kehadiran, Jadwal & Tata Tertib */}
-      <article className="space-y-4 rounded-md border border-border bg-surface-elevated p-5 sm:p-6">
+      <article className="space-y-4 rounded-md border border-border bg-surface-elevated p-4 sm:p-6">
         <SectionHeader
           number={copy.rules.sectionFour.number}
           title={copy.rules.sectionFour.title}

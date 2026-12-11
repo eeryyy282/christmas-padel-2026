@@ -162,9 +162,9 @@ export function KnockoutMatchCard({
 
   return (
     <article className="overflow-hidden rounded-md border border-border bg-surface-elevated">
-      <header className="flex items-center justify-between gap-2 bg-court-navy px-3 py-2.5 text-white">
-        <h4 className="font-heading text-sm font-bold text-white">{match.label}</h4>
-        <div className="flex shrink-0 items-center gap-1.5">
+      <header className="flex flex-wrap items-center justify-between gap-2 bg-court-navy px-3 py-2.5 text-white">
+        <h4 className="min-w-0 font-heading text-sm font-bold text-white">{match.label}</h4>
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
           {match.is_manual_override ? (
             <span className="inline-flex items-center gap-1 rounded bg-optic-lime px-2 py-0.5 text-[10px] font-bold text-court-navy">
               <Lock aria-hidden="true" className="h-3 w-3" />

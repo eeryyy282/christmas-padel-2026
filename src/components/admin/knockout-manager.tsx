@@ -384,7 +384,7 @@ export function KnockoutManager({ snapshot }: KnockoutManagerProps) {
             <GitBranch aria-hidden="true" className="h-4 w-4 text-optic-lime" />
             <span>{copy.admin.knockout.mappingHeading}</span>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded bg-optic-lime px-2.5 py-1 text-[11px] font-bold text-court-navy">
+          <span className="inline-flex max-w-full items-center gap-1.5 rounded bg-optic-lime px-2.5 py-1 text-[11px] font-bold leading-snug whitespace-normal break-words text-court-navy">
             <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />
             <span>{copy.admin.knockout.autoSyncBadge}</span>
           </span>
