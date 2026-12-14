@@ -1,5 +1,6 @@
 'use client';
 
+import { Check } from 'lucide-react';
 import { id as copy } from '@/i18n/id';
 import { resolveMatchTeamDisplay } from '@/lib/public-helpers';
 import type { MatchStatus, TeamRow } from '@/lib/supabase/types';
@@ -8,19 +9,21 @@ import type { ResolvedKnockoutMatch } from '@/lib/tournament-engine';
 function getStatusBadgeMeta(
   status: MatchStatus,
   isDarkHeader: boolean,
-): { label: string; className: string } {
+): { label: string; className: string; showLiveDot: boolean } {
   switch (status) {
     case 'ongoing':
       return {
         label: copy.knockout.matchStatus.ongoing,
         className: 'bg-champagne font-bold text-pine',
+        showLiveDot: true,
       };
     case 'completed':
       return {
         label: copy.knockout.matchStatus.completed,
         className: isDarkHeader
-          ? 'border border-champagne/45 bg-pine-elevated font-semibold text-champagne'
+          ? 'border border-champagne/40 bg-pine-elevated font-semibold text-champagne'
           : 'border border-emerald-200 bg-emerald-50 font-semibold text-pine',
+        showLiveDot: false,
       };
     case 'walkover':
       return {
@@ -28,6 +31,7 @@ function getStatusBadgeMeta(
         className: isDarkHeader
           ? 'border border-rose-300/45 bg-pine-elevated font-semibold text-rose-200'
           : 'border border-berry-border bg-berry-tint font-semibold text-berry',
+        showLiveDot: false,
       };
     case 'scheduled':
     default:
@@ -36,6 +40,7 @@ function getStatusBadgeMeta(
         className: isDarkHeader
           ? 'border border-pine-border bg-pine-elevated font-medium text-stone-200'
           : 'bg-surface-muted font-medium text-ink-muted',
+        showLiveDot: false,
       };
   }
 }
@@ -68,9 +73,9 @@ export function BracketMatchCard({
     copy.common.tbd,
   );
 
-  const isOngoing = match.status === 'ongoing';
-  const isDarkHeader = isOngoing || highlight;
-  const statusMeta = getStatusBadgeMeta(match.status, isDarkHeader);
+  const isGrandFinal = highlight || match.matchCode === 'FINAL';
+  const statusMeta = getStatusBadgeMeta(match.status, isGrandFinal);
+  const shortLabel = copy.knockout.shortMatchLabels[match.matchCode] ?? match.label;
 
   const aIsWinner = match.winnerTeamId !== null && match.winnerTeamId === match.teamAId;
   const bIsWinner = match.winnerTeamId !== null && match.winnerTeamId === match.teamBId;
@@ -98,47 +103,56 @@ export function BracketMatchCard({
             : copy.pools.columns.losses
           : '-';
 
+    const rowSurfaceClass = isTeamPathHighlighted
+      ? 'bg-emerald-50/90 px-3 ring-2 ring-inset ring-court-blue'
+      : isWinner
+        ? 'border-l-[3px] border-l-pine bg-pine/[0.045] pl-[9px] pr-3'
+        : 'bg-white px-3';
+
+    const scoreBoxClass = isWinner
+      ? `bg-pine font-bold ${isGrandFinal ? 'text-champagne' : 'text-white'}`
+      : isTeamPathHighlighted
+        ? 'border border-court-blue/40 bg-white font-bold text-pine'
+        : isLoser
+          ? 'border border-border-subtle bg-surface-subtle font-semibold text-ink-muted'
+          : display.isPlaceholder
+            ? 'bg-transparent font-medium text-ink-muted'
+            : 'border border-border-subtle bg-surface font-bold text-ink';
+
     return (
       <div
         onMouseEnter={canTraceTeam ? () => onHoverTeam?.(teamId) : undefined}
         onMouseLeave={canTraceTeam ? () => onHoverTeam?.(null) : undefined}
-        className={`flex items-center justify-between gap-2 px-3 py-2 transition-colors duration-150 ease-out ${
-          isTeamPathHighlighted
-            ? 'bg-emerald-50/90 ring-2 ring-inset ring-court-blue'
-            : isWinner
-              ? 'bg-surface-subtle'
-              : 'bg-surface-elevated'
-        } ${canTraceTeam ? 'cursor-pointer' : ''}`}
+        className={`flex items-center justify-between gap-2.5 py-2.5 transition-colors duration-150 ease-out ${rowSurfaceClass} ${
+          canTraceTeam ? 'cursor-pointer' : ''
+        }`}
       >
         <div className="min-w-0 flex-1">
-          <div
-            className={`truncate font-heading text-xs leading-snug ${
-              display.isPlaceholder
-                ? 'font-normal text-ink-muted'
-                : isTeamPathHighlighted
-                  ? 'font-bold text-pine'
-                  : isWinner
-                    ? 'font-bold text-ink'
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span
+              className={`truncate font-heading text-xs leading-snug sm:text-[13px] ${
+                display.isPlaceholder
+                  ? 'italic font-normal text-ink-muted'
+                  : isTeamPathHighlighted || isWinner
+                    ? 'font-bold text-pine'
                     : isLoser
                       ? 'font-medium text-ink-muted'
                       : 'font-semibold text-ink'
-            }`}
-          >
-            {display.name}
+              }`}
+            >
+              {display.name}
+            </span>
+            {isWinner ? (
+              <Check aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-pine" />
+            ) : null}
           </div>
           {display.subtitle ? (
-            <div className="truncate text-[11px] text-ink-muted">{display.subtitle}</div>
+            <div className="mt-0.5 truncate text-[11px] text-ink-muted">{display.subtitle}</div>
           ) : null}
         </div>
 
         <div
-          className={`font-scoreboard inline-flex h-7 min-w-[2.25rem] shrink-0 items-center justify-center rounded px-2 text-xs font-bold leading-none ${
-            isWinner
-              ? 'bg-pine text-champagne'
-              : isTeamPathHighlighted
-                ? 'border border-court-blue/35 bg-white text-pine'
-                : 'border border-border-subtle bg-surface text-ink'
-          }`}
+          className={`font-scoreboard inline-flex h-8 min-w-[2.25rem] shrink-0 items-center justify-center rounded px-2 text-xs leading-none ${scoreBoxClass}`}
         >
           {scoreDisplay}
         </div>
@@ -148,41 +162,54 @@ export function BracketMatchCard({
 
   return (
     <article
-      className={`overflow-hidden rounded-md border bg-surface-elevated transition-colors duration-150 ease-out ${
+      className={`overflow-hidden rounded-lg border bg-white shadow-2xs transition-colors duration-150 ease-out ${
         hasPathMatch
           ? 'border-court-blue'
-          : isDarkHeader
+          : isGrandFinal
             ? 'border-pine'
             : 'border-border hover:border-pine/45'
       }`}
     >
       <header
         className={`flex items-center justify-between gap-2 px-3 py-2 ${
-          isDarkHeader
-            ? `bg-pine text-white ${highlight ? 'border-t-2 border-t-champagne' : ''}`
-            : 'border-b border-border-subtle bg-surface-subtle text-ink'
+          isGrandFinal
+            ? 'border-t-2 border-t-champagne bg-pine text-white'
+            : 'border-b border-border-subtle bg-surface-subtle/70 text-ink'
         }`}
       >
-        <div className="min-w-0">
-          <div
-            className={`truncate text-[11px] font-bold tracking-tight ${
-              isDarkHeader ? 'text-white' : 'text-ink'
+        <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+          <span
+            className={`font-heading text-xs font-bold tracking-tight ${
+              isGrandFinal ? 'text-champagne' : 'text-pine'
             }`}
           >
-            {match.label}
-          </div>
-          <div
-            className={`truncate text-[11px] ${isDarkHeader ? 'text-stone-300' : 'text-ink-muted'}`}
+            {shortLabel}
+          </span>
+          <span
+            className={`truncate text-[11px] ${isGrandFinal ? 'text-stone-300' : 'text-ink-muted'}`}
           >
+            {match.courtName ? `${match.courtName} · ` : ''}
             {copy.knockout.raceToPrefix}{' '}
             <span className="font-scoreboard-inline font-semibold">{match.raceTo}</span>
-            {match.courtName ? ` · ${match.courtName}` : ''}
-          </div>
+          </span>
         </div>
+
         <span
-          className={`inline-flex h-5 shrink-0 items-center justify-center rounded px-2 text-[10px] leading-none ${statusMeta.className}`}
+          className={`inline-flex h-5 shrink-0 items-center justify-center gap-1 rounded px-2 text-[10px] leading-none ${statusMeta.className}`}
         >
-          {statusMeta.label}
+          {statusMeta.showLiveDot ? (
+            <span className="relative flex h-1.5 w-1.5">
+              <span
+                aria-hidden="true"
+                className="animate-live-radar absolute inline-flex h-full w-full rounded-full bg-pine"
+              />
+              <span
+                aria-hidden="true"
+                className="relative inline-flex h-1.5 w-1.5 rounded-full bg-pine"
+              />
+            </span>
+          ) : null}
+          <span>{statusMeta.label}</span>
         </span>
       </header>
 
@@ -190,13 +217,6 @@ export function BracketMatchCard({
         {renderTeamRow(match.teamAId, teamA, match.scoreA, aIsWinner, hasWinner && !aIsWinner)}
         {renderTeamRow(match.teamBId, teamB, match.scoreB, bIsWinner, hasWinner && !bIsWinner)}
       </div>
-
-      {match.isManualOverride ? (
-        <footer className="border-t border-border-subtle bg-surface-subtle px-3 py-1.5 text-[11px] text-ink-muted">
-          <span className="font-semibold text-ink">{copy.knockout.overrideBadge}</span>
-          {match.overrideReason ? <span> · {match.overrideReason}</span> : null}
-        </footer>
-      ) : null}
     </article>
   );
 }
