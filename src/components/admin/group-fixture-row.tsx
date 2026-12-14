@@ -6,7 +6,11 @@ import { CustomSelect, type CustomSelectOption } from '@/components/ui/custom-se
 import { formatMessage } from '@/i18n/format';
 import { id as copy } from '@/i18n/id';
 import { saveMatchScoreAction } from '@/lib/actions/matches';
-import { extractMatchNumber, resolveMatchTeamDisplay } from '@/lib/public-helpers';
+import {
+  extractMatchNumber,
+  resolveMatchTeamDisplay,
+  resolveSubmittedMatchStatus,
+} from '@/lib/public-helpers';
 import type { MatchRow, MatchStatus, TeamRow } from '@/lib/supabase/types';
 import {
   ADMIN_PRIMARY_BUTTON_CLASS,
@@ -186,16 +190,27 @@ export function GroupFixtureRow({
     setFeedback(null);
     const parsedScoreA = parseScoreDraft(scoreA);
     const parsedScoreB = parseScoreDraft(scoreB);
-    const resolvedWinnerId = status === 'walkover' && winnerId ? winnerId : null;
+    const effectiveStatus = resolveSubmittedMatchStatus({
+      currentDbStatus: match.status,
+      requestedStatus: status,
+      scoreA: parsedScoreA,
+      scoreB: parsedScoreB,
+      raceTo: match.race_to,
+      isKnockout: false,
+    });
+    if (effectiveStatus !== status) {
+      setStatus(effectiveStatus);
+    }
+    const resolvedWinnerId = effectiveStatus === 'walkover' && winnerId ? winnerId : null;
 
-    if (status === 'walkover' && !resolvedWinnerId) {
+    if (effectiveStatus === 'walkover' && !resolvedWinnerId) {
       const message = copy.admin.actionErrors.walkoverWinnerRequired;
       setFeedback({ type: 'error', message });
       notify({ tone: 'error', message });
       return;
     }
 
-    if (status === 'completed' && (parsedScoreA === null || parsedScoreB === null)) {
+    if (effectiveStatus === 'completed' && (parsedScoreA === null || parsedScoreB === null)) {
       const message = copy.validation.completedRequiresScores;
       setFeedback({ type: 'error', message });
       notify({ tone: 'error', message });
@@ -205,12 +220,12 @@ export function GroupFixtureRow({
     const payload = {
       scoreA: parsedScoreA,
       scoreB: parsedScoreB,
-      status,
+      status: effectiveStatus,
       courtName: match.court_name ?? null,
       winnerTeamId: resolvedWinnerId,
     };
 
-    const isWalkoverDecision = status === 'walkover';
+    const isWalkoverDecision = effectiveStatus === 'walkover';
     const isOverwritingFinalResult = match.status === 'completed' || match.status === 'walkover';
 
     if (isWalkoverDecision || isOverwritingFinalResult) {
@@ -224,7 +239,12 @@ export function GroupFixtureRow({
           match.score_b,
           resolveWinnerName(match.winner_team_id),
         ),
-        nextSummary: summarizeMatchResult(status, parsedScoreA, parsedScoreB, nextWinnerName),
+        nextSummary: summarizeMatchResult(
+          effectiveStatus,
+          parsedScoreA,
+          parsedScoreB,
+          nextWinnerName,
+        ),
         walkoverWinnerName: nextWinnerName,
       });
       return;

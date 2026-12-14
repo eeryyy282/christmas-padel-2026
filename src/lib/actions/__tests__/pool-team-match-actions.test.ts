@@ -1517,4 +1517,119 @@ describe('Pool, Team & Match Admin Actions — Adversarial & Official 4-Pool Tes
       'GRP-A-10',
     ]);
   });
+
+  it('auto-promotes scheduled matches when scores are entered without changing status, preserves explicit resets, and hydrates derived QF teams', async () => {
+    const pools = [makePool(POOL_A_ID, 'A', 1), makePool(POOL_B_ID, 'B', 2)];
+    const tA1 = makeTeam(makeUuid('55556331', 1), POOL_A_ID, 'Tim A1', 1);
+    const tA2 = makeTeam(makeUuid('55556331', 2), POOL_A_ID, 'Tim A2', 2);
+    const tB1 = makeTeam(makeUuid('55556332', 1), POOL_B_ID, 'Tim B1', 1);
+    const tB2 = makeTeam(makeUuid('55556332', 2), POOL_B_ID, 'Tim B2', 2);
+
+    const groupMatchA = makeMatch({
+      id: makeUuid('88886331', 1),
+      stage: 'group',
+      pool_id: POOL_A_ID,
+      match_code: 'GRP-A-1',
+      team_a_id: tA1.id,
+      team_b_id: tA2.id,
+      race_to: 4,
+      status: 'scheduled',
+    });
+    const groupMatchB = makeMatch({
+      id: makeUuid('88886332', 1),
+      stage: 'group',
+      pool_id: POOL_B_ID,
+      match_code: 'GRP-B-1',
+      team_a_id: tB1.id,
+      team_b_id: tB2.id,
+      score_a: 4,
+      score_b: 1,
+      winner_team_id: tB1.id,
+      race_to: 4,
+      status: 'completed',
+    });
+
+    const bracket = createKnockoutBracketRows();
+    const store: MemoryStore = {
+      tournaments: [createBaseTournament()],
+      pools,
+      teams: [tA1, tA2, tB1, tB2],
+      matches: [groupMatchA, groupMatchB, ...bracket],
+    };
+    createServerSupabaseClientMock.mockResolvedValue(createInMemorySupabase(store));
+
+    // 1. Entering partial live score 2-1 while status is still 'scheduled' promotes to 'ongoing' instead of wiping scores
+    const liveSave = await saveMatchScoreAction({
+      matchId: groupMatchA.id,
+      scoreA: 2,
+      scoreB: 1,
+      status: 'scheduled',
+    });
+    expect(liveSave.ok).toBe(true);
+    if (liveSave.ok) {
+      expect(liveSave.data.match).toMatchObject({
+        status: 'ongoing',
+        score_a: 2,
+        score_b: 1,
+        winner_team_id: null,
+      });
+    }
+
+    // 2. Explicitly switching an 'ongoing' match back to 'scheduled' resets scores to null
+    const resetSave = await saveMatchScoreAction({
+      matchId: groupMatchA.id,
+      scoreA: 2,
+      scoreB: 1,
+      status: 'scheduled',
+    });
+    expect(resetSave.ok).toBe(true);
+    if (resetSave.ok) {
+      expect(resetSave.data.match).toMatchObject({
+        status: 'scheduled',
+        score_a: null,
+        score_b: null,
+        winner_team_id: null,
+      });
+    }
+
+    // 3. Entering final score 4-1 on a 'scheduled' race_to=4 match auto-promotes to 'completed' and sets winner
+    const autoCompleteSave = await saveMatchScoreAction({
+      matchId: groupMatchA.id,
+      scoreA: 4,
+      scoreB: 1,
+      status: 'scheduled',
+    });
+    expect(autoCompleteSave.ok).toBe(true);
+    if (autoCompleteSave.ok) {
+      expect(autoCompleteSave.data.match).toMatchObject({
+        status: 'completed',
+        score_a: 4,
+        score_b: 1,
+        winner_team_id: tA1.id,
+      });
+    }
+
+    // 4. Even if QF-1 DB row still had null team_a_id/team_b_id, saving a score hydrates derived qualifiers cleanly
+    const qf1 = store.matches.find((m) => m.match_code === 'QF-1')!;
+    qf1.team_a_id = null;
+    qf1.team_b_id = null;
+
+    const hydratedQfSave = await saveMatchScoreAction({
+      matchId: qf1.id,
+      scoreA: 4,
+      scoreB: 2,
+      status: 'scheduled',
+    });
+    expect(hydratedQfSave.ok).toBe(true);
+    if (hydratedQfSave.ok) {
+      expect(hydratedQfSave.data.match).toMatchObject({
+        team_a_id: tA1.id,
+        team_b_id: tB2.id,
+        score_a: 4,
+        score_b: 2,
+        winner_team_id: tA1.id,
+        status: 'completed',
+      });
+    }
+  });
 });

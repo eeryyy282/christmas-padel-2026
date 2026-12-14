@@ -213,6 +213,51 @@ export function extractMatchNumber(matchCode: string, fallbackIndex: number): nu
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallbackIndex;
 }
 
+/**
+ * Prevents silently wiping entered scores when a scorekeeper types scores into a freshly
+ * scheduled match without manually switching the status dropdown from "Terjadwal" first:
+ * - If DB status and requested status are both 'scheduled' and at least one score is entered:
+ *   - Promotes to 'completed' when both scores are present, one side reaches raceTo, and
+ *     (for knockout) the score is not tied.
+ *   - Otherwise promotes to 'ongoing' so partial live scores are preserved.
+ * - If DB status is already non-'scheduled' and admin explicitly picks 'scheduled', preserves
+ *   'scheduled' so intentional match resets continue to work cleanly.
+ */
+export function resolveSubmittedMatchStatus({
+  currentDbStatus,
+  requestedStatus,
+  scoreA,
+  scoreB,
+  raceTo,
+  isKnockout,
+}: {
+  currentDbStatus: MatchRow['status'];
+  requestedStatus: MatchRow['status'];
+  scoreA: number | null;
+  scoreB: number | null;
+  raceTo: number;
+  isKnockout: boolean;
+}): MatchRow['status'] {
+  if (
+    currentDbStatus === 'scheduled' &&
+    requestedStatus === 'scheduled' &&
+    (scoreA !== null || scoreB !== null)
+  ) {
+    const targetRaceTo = Math.max(1, raceTo);
+    if (
+      scoreA !== null &&
+      scoreB !== null &&
+      Math.max(scoreA, scoreB) >= targetRaceTo &&
+      (!isKnockout || scoreA !== scoreB)
+    ) {
+      return 'completed';
+    }
+    return 'ongoing';
+  }
+
+  return requestedStatus;
+}
+
 export function formatTimeWib(timeValue: string): string {
   const trimmed = timeValue.trim();
   const match = /^([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/.exec(trimmed);

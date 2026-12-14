@@ -2,11 +2,19 @@
 
 import { revalidatePath } from 'next/cache';
 import { id as copy } from '@/i18n/id';
-import { MATCH_COLUMNS, type AppSupabaseClient } from '@/lib/queries/tournament-shared';
+import { resolveSubmittedMatchStatus } from '@/lib/public-helpers';
+import {
+  MATCH_COLUMNS,
+  POOL_COLUMNS,
+  TEAM_COLUMNS,
+  type AppSupabaseClient,
+} from '@/lib/queries/tournament-shared';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import type { MatchRow, MatchStatus } from '@/lib/supabase/types';
 import {
+  computeAllPoolStandings,
   detectDownstreamConflicts,
+  resolveBracketState,
   validateKnockoutMatch,
   type BracketValidationErrorCode,
   type KnockoutMatchCode,
@@ -279,9 +287,57 @@ export async function saveMatchScoreAction(
       return { ok: false, error: copy.errors.notFound };
     }
 
-    const status: MatchStatus = data.status;
+    const isKnockout = isKnockoutStage(match.stage);
+    const status: MatchStatus = resolveSubmittedMatchStatus({
+      currentDbStatus: match.status,
+      requestedStatus: data.status,
+      scoreA: data.scoreA,
+      scoreB: data.scoreB,
+      raceTo: match.race_to,
+      isKnockout,
+    });
     const courtName =
       data.courtName === undefined ? match.court_name : data.courtName?.trim() || null;
+
+    let preloadedMatches: MatchRow[] | null = null;
+    let effectiveTeamAId = match.team_a_id;
+    let effectiveTeamBId = match.team_b_id;
+
+    if (
+      isKnockout &&
+      isKnockoutCode(match.match_code) &&
+      (!effectiveTeamAId || !effectiveTeamBId) &&
+      status !== 'scheduled'
+    ) {
+      const [poolsRes, teamsRes, matchesRes] = await Promise.all([
+        supabase.from('pools').select(POOL_COLUMNS).eq('tournament_id', match.tournament_id),
+        supabase.from('teams').select(TEAM_COLUMNS).eq('tournament_id', match.tournament_id),
+        supabase.from('matches').select(MATCH_COLUMNS).eq('tournament_id', match.tournament_id),
+      ]);
+
+      if (poolsRes.error || teamsRes.error || matchesRes.error) {
+        logAdminActionError(
+          'saveMatchScoreAction',
+          'hydrate_knockout_teams',
+          userId,
+          poolsRes.error ?? teamsRes.error ?? matchesRes.error,
+          { matchId: match.id },
+        );
+        return { ok: false, error: copy.errors.generic };
+      }
+
+      preloadedMatches = matchesRes.data ?? [];
+      const standings = computeAllPoolStandings(
+        poolsRes.data ?? [],
+        teamsRes.data ?? [],
+        preloadedMatches.filter((row) => row.stage === 'group'),
+      );
+      const derived = resolveBracketState(preloadedMatches, standings).matchesByCode[
+        match.match_code
+      ];
+      effectiveTeamAId = effectiveTeamAId ?? derived.teamAId;
+      effectiveTeamBId = effectiveTeamBId ?? derived.teamBId;
+    }
 
     let scoreA = data.scoreA;
     let scoreB = data.scoreB;
@@ -291,7 +347,7 @@ export async function saveMatchScoreAction(
       scoreA = null;
       scoreB = null;
     } else if (status === 'completed' || status === 'walkover') {
-      if (!match.team_a_id || !match.team_b_id) {
+      if (!effectiveTeamAId || !effectiveTeamBId) {
         return { ok: false, error: copy.admin.actionErrors.teamsNotReady };
       }
     }
@@ -301,12 +357,12 @@ export async function saveMatchScoreAction(
         return { ok: false, error: copy.validation.completedRequiresScores };
       }
       if (scoreA > scoreB) {
-        winnerTeamId = match.team_a_id;
+        winnerTeamId = effectiveTeamAId;
       } else if (scoreB > scoreA) {
-        winnerTeamId = match.team_b_id;
+        winnerTeamId = effectiveTeamBId;
       } else if (
         data.winnerTeamId &&
-        (data.winnerTeamId === match.team_a_id || data.winnerTeamId === match.team_b_id)
+        (data.winnerTeamId === effectiveTeamAId || data.winnerTeamId === effectiveTeamBId)
       ) {
         winnerTeamId = data.winnerTeamId;
       }
@@ -318,7 +374,7 @@ export async function saveMatchScoreAction(
           fieldErrors: { winnerTeamId: copy.admin.actionErrors.walkoverWinnerRequired },
         };
       }
-      if (data.winnerTeamId !== match.team_a_id && data.winnerTeamId !== match.team_b_id) {
+      if (data.winnerTeamId !== effectiveTeamAId && data.winnerTeamId !== effectiveTeamBId) {
         return {
           ok: false,
           error: copy.validation.winnerMustBeParticipant,
@@ -328,13 +384,11 @@ export async function saveMatchScoreAction(
       winnerTeamId = data.winnerTeamId;
     }
 
-    const isKnockout = isKnockoutStage(match.stage);
-
     if (isKnockout) {
       const validationErrors = validateKnockoutMatch(
         match.match_code,
-        match.team_a_id,
-        match.team_b_id,
+        effectiveTeamAId,
+        effectiveTeamBId,
         scoreA,
         scoreB,
         status,
@@ -353,6 +407,8 @@ export async function saveMatchScoreAction(
       status,
       winner_team_id: winnerTeamId,
       court_name: courtName,
+      ...(effectiveTeamAId !== match.team_a_id ? { team_a_id: effectiveTeamAId } : {}),
+      ...(effectiveTeamBId !== match.team_b_id ? { team_b_id: effectiveTeamBId } : {}),
     };
 
     const updatedCodes: string[] = [match.match_code];
@@ -360,7 +416,10 @@ export async function saveMatchScoreAction(
     const downstreamPatches: Array<{ matchId: string; patch: MatchPatch; code: string }> = [];
 
     if (isKnockout && isKnockoutCode(match.match_code)) {
-      const all = await loadTournamentMatches(supabase, match.tournament_id);
+      const all =
+        preloadedMatches !== null
+          ? { ok: true as const, matches: preloadedMatches }
+          : await loadTournamentMatches(supabase, match.tournament_id);
       if (!all.ok) {
         logAdminActionError('saveMatchScoreAction', 'fetch_knockout', userId, all.error, {
           matchId: match.id,

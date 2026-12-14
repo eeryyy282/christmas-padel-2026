@@ -5,7 +5,7 @@ import { useEffect, useId, useMemo, useState, useTransition } from 'react';
 import { CustomSelect, type CustomSelectOption } from '@/components/ui/custom-select';
 import { formatMessage } from '@/i18n/format';
 import { id as copy } from '@/i18n/id';
-import { resolveMatchTeamDisplay } from '@/lib/public-helpers';
+import { resolveMatchTeamDisplay, resolveSubmittedMatchStatus } from '@/lib/public-helpers';
 import type { MatchRow, MatchStatus, TeamRow } from '@/lib/supabase/types';
 import type { ResolvedKnockoutMatch } from '@/lib/tournament-engine';
 import {
@@ -171,16 +171,27 @@ export function KnockoutMatchCard({
     setFeedback(null);
     const parsedScoreA = parseScoreDraft(scoreA);
     const parsedScoreB = parseScoreDraft(scoreB);
-    const resolvedWinnerId = status === 'walkover' && winnerId ? winnerId : null;
+    const effectiveStatus = resolveSubmittedMatchStatus({
+      currentDbStatus: match.status,
+      requestedStatus: status,
+      scoreA: parsedScoreA,
+      scoreB: parsedScoreB,
+      raceTo: match.race_to,
+      isKnockout: true,
+    });
+    if (effectiveStatus !== status) {
+      setStatus(effectiveStatus);
+    }
+    const resolvedWinnerId = effectiveStatus === 'walkover' && winnerId ? winnerId : null;
 
-    if (status === 'walkover' && !resolvedWinnerId) {
+    if (effectiveStatus === 'walkover' && !resolvedWinnerId) {
       const message = copy.admin.actionErrors.walkoverWinnerRequired;
       setFeedback({ type: 'error', message });
       notify({ tone: 'error', message });
       return;
     }
 
-    if (status === 'completed' && (parsedScoreA === null || parsedScoreB === null)) {
+    if (effectiveStatus === 'completed' && (parsedScoreA === null || parsedScoreB === null)) {
       const message = copy.validation.completedRequiresScores;
       setFeedback({ type: 'error', message });
       notify({ tone: 'error', message });
@@ -190,12 +201,12 @@ export function KnockoutMatchCard({
     const payload: KnockoutScorePayload = {
       scoreA: parsedScoreA,
       scoreB: parsedScoreB,
-      status,
+      status: effectiveStatus,
       courtName: court.trim() ? court.trim() : null,
       winnerTeamId: resolvedWinnerId,
     };
 
-    const isWalkoverDecision = status === 'walkover';
+    const isWalkoverDecision = effectiveStatus === 'walkover';
     const isOverwritingFinalResult = match.status === 'completed' || match.status === 'walkover';
 
     if (isWalkoverDecision || isOverwritingFinalResult) {
@@ -209,7 +220,12 @@ export function KnockoutMatchCard({
           match.score_b,
           resolveWinnerName(match.winner_team_id),
         ),
-        nextSummary: summarizeKnockoutResult(status, parsedScoreA, parsedScoreB, nextWinnerName),
+        nextSummary: summarizeKnockoutResult(
+          effectiveStatus,
+          parsedScoreA,
+          parsedScoreB,
+          nextWinnerName,
+        ),
         walkoverWinnerName: nextWinnerName,
       });
       return;
